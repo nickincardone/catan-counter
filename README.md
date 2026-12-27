@@ -174,7 +174,8 @@ source.
 
 Pull requests run the tests and build both browser packages. To publish ZIP
 packages as a GitHub Release, push a version tag such as `v1.2.0`. The release
-will include `catan-counter-chrome.zip` and `catan-counter-firefox.zip`.
+will include `catan-counter-chrome-v1.2.0.zip` and
+`catan-counter-firefox-v1.2.0.zip`. Local builds use the version in `package.json`.
 
 ### Development Workflow
 

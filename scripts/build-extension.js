@@ -5,6 +5,15 @@ const { spawnSync } = require('node:child_process');
 const root = path.resolve(__dirname, '..');
 const dist = path.join(root, 'dist');
 const target = process.argv[2] || 'all';
+const packageVersion = require(path.join(root, 'package.json')).version;
+const requestedVersion = process.env.BUILD_VERSION || packageVersion;
+const version = requestedVersion.replace(/^v/, '');
+
+if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(version)) {
+  throw new Error(`Invalid build version: ${requestedVersion}`);
+}
+
+const zipFilename = browser => `catan-counter-${browser}-v${version}.zip`;
 
 if (!['all', 'chrome', 'firefox'].includes(target)) {
   console.error('Usage: node scripts/build-extension.js [chrome|firefox|all]');
@@ -26,7 +35,7 @@ function copyDirectory(source, destination) {
 }
 
 function createZip(browser, packageDirectory) {
-  const zipPath = path.join(dist, `catan-counter-${browser}.zip`);
+  const zipPath = path.join(dist, zipFilename(browser));
   fs.rmSync(zipPath, { force: true });
 
   if (process.platform === 'win32') {
@@ -64,7 +73,7 @@ function assemble(browser) {
 
   createZip(browser, packageDirectory);
   console.log(`Built ${browser}: ${packageDirectory}`);
-  console.log(`Package: ${path.join(dist, `catan-counter-${browser}.zip`)}`);
+  console.log(`Package: ${path.join(dist, zipFilename(browser))}`);
 }
 
 fs.rmSync(dist, { recursive: true, force: true });
