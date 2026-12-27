@@ -3,6 +3,7 @@ import {
   parseCounterOfferResources,
   findChatContainer,
   getPlayerCardCounts,
+  getCurrentPlayerFromPage,
 } from '../domUtils';
 import { createElementFromHTML } from './testUtils';
 
@@ -112,14 +113,23 @@ describe('dom utils', () => {
 
     it('reads resource-card counts per player from the player-information panel', () => {
       document.body.innerHTML = PANEL;
-      expect(
-        getPlayerCardCounts(['Botzow', 'Mathe', 'Camilo#6469'])
-      ).toEqual({ Botzow: 7, Mathe: 4, 'Camilo#6469': 7 });
+      expect(getPlayerCardCounts(['Botzow', 'Mathe', 'Camilo#6469'])).toEqual({
+        Botzow: 7,
+        Mathe: 4,
+        'Camilo#6469': 7,
+      });
     });
 
     it('only returns counts for the requested players', () => {
       document.body.innerHTML = PANEL;
       expect(getPlayerCardCounts(['Mathe'])).toEqual({ Mathe: 4 });
+    });
+
+    it('detects the current player from the bottom player row', () => {
+      document.body.innerHTML = PANEL;
+      expect(getCurrentPlayerFromPage(['Botzow', 'Mathe', 'Camilo#6469'])).toBe(
+        'Camilo#6469'
+      );
     });
 
     it('returns an empty object when the panel is not present', () => {

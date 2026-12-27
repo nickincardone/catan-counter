@@ -32,7 +32,9 @@ export function getPlayerCardCounts(playerNames: string[]): {
   [playerName: string]: number;
 } {
   const counts: { [playerName: string]: number } = {};
-  const container = document.querySelector('[data-player-information-container]');
+  const container = document.querySelector(
+    '[data-player-information-container]'
+  );
   if (!container) return counts;
 
   const blocks = container.querySelectorAll<HTMLElement>('[data-player-color]');
@@ -67,25 +69,37 @@ export function getPlayerColor(element: HTMLElement): string {
   return playerSpan ? playerSpan.style.color || '#000' : '#000';
 }
 
-/**
- * Automatically detects the current player from the web-header-username
- * This eliminates the need for user input popups
- */
-export function getCurrentPlayerFromHeader(): string | null {
-  const headerElement = document.getElementsByClassName('web-header-username')[0];
-  if (!headerElement) {
-    console.log('🔍 web-header-username element not found');
-    return null;
-  }
-
-  const currentPlayer = headerElement.textContent?.trim() || null;
+/** Detect the current player from the page header or the bottom player row. */
+export function getCurrentPlayerFromPage(
+  playerNames: string[] = []
+): string | null {
+  const headerElement = document.getElementsByClassName(
+    'web-header-username'
+  )[0];
+  const currentPlayer = headerElement?.textContent?.trim() || null;
   if (currentPlayer) {
     console.log(`🎯 Auto-detected current player: ${currentPlayer}`);
-  } else {
-    console.log('🔍 web-header-username element found but empty');
+    return currentPlayer;
   }
 
-  return currentPlayer;
+  const playerBlocks = document
+    .querySelector('[data-player-information-container]')
+    ?.querySelectorAll<HTMLElement>('[data-player-color]');
+  const bottomPlayerBlock = playerBlocks?.item((playerBlocks.length ?? 0) - 1);
+  const bottomPlayerText = bottomPlayerBlock?.textContent ?? '';
+  const bottomPlayer = playerNames
+    .filter(name => name && bottomPlayerText.includes(name))
+    .sort((a, b) => b.length - a.length)[0];
+
+  if (bottomPlayer) {
+    console.log(
+      `🎯 Auto-detected current player from bottom row: ${bottomPlayer}`
+    );
+    return bottomPlayer;
+  }
+
+  console.log('🔍 Could not detect the current player from the page');
+  return null;
 }
 
 export function getDiceRollTotal(element: HTMLElement): number | null {

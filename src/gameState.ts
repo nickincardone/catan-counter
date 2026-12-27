@@ -5,7 +5,7 @@ import {
   ResourceObjectType,
   UnknownTransaction,
 } from './types.js';
-import { getCurrentPlayerFromHeader } from './domUtils.js';
+import { getCurrentPlayerFromPage } from './domUtils.js';
 import { PropbableGameState } from './probableGameState.js';
 
 export function getDefaultGame(): GameType {
@@ -66,11 +66,13 @@ export function setYouPlayer(playerName: string): void {
 }
 
 /**
- * Automatically sets the current player from web-header-username
+ * Automatically sets the current player from the page header or player list
  * Returns true if successful, false otherwise
  */
 export function autoDetectCurrentPlayer(): boolean {
-  const detectedPlayer = getCurrentPlayerFromHeader();
+  const detectedPlayer = getCurrentPlayerFromPage(
+    game.players.map(player => player.name)
+  );
   if (detectedPlayer) {
     setYouPlayer(detectedPlayer);
     hasAskedForYouPlayer = true; // Mark as resolved

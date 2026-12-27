@@ -5,6 +5,7 @@ import {
   game,
   setYouPlayerForTesting,
   autoDetectCurrentPlayer,
+  ensurePlayerExists,
 } from '../gameState';
 import { readFileSync } from 'fs';
 import { join } from 'path';
@@ -12,6 +13,20 @@ import { join } from 'path';
 describe('Chat Parser Integration - Steal Tracker Scenario', () => {
   beforeEach(() => {
     resetGameState();
+  });
+
+  it('auto-detects the player in the bottom player-information row', () => {
+    document.body.innerHTML = `
+      <div data-player-information-container>
+        <div data-player-color="1"><div>Vial</div></div>
+        <div data-player-color="2"><div>Papke0773</div></div>
+      </div>
+    `;
+    ensurePlayerExists('Vial');
+    ensurePlayerExists('Papke0773');
+
+    expect(autoDetectCurrentPlayer()).toBe(true);
+    expect(game.youPlayerName).toBe('Papke0773');
   });
 
   // KNOWN BUG (it.failing): this real-game log reproduces a variant-engine crash.
