@@ -149,6 +149,52 @@ export function applyHandCountResolution(): void {
   const counts = getPlayerCardCounts(names);
   if (Object.keys(counts).length > 0) {
     game.probableGameState.pruneByHandCounts(counts);
+    debugHandCountMismatches(counts);
+  }
+}
+
+/**
+ * Log players whose panel hand count matches none of the tracked states, which
+ * usually means a chat message was missed or misread.
+ */
+function debugHandCountMismatches(counts: {
+  [playerName: string]: number;
+}): void {
+  const states = game.probableGameState.getAllPossibleGameStates();
+  const sum = (resources: ResourceObjectType): number =>
+    Object.values(resources).reduce((total, count) => total + count, 0);
+
+  for (const [playerName, actualCards] of Object.entries(counts)) {
+    const tracked = states.flatMap(({ gameState, probability }) => {
+      const resources = gameState[playerName]?.resources;
+      return resources ? [{ total: sum(resources), probability }] : [];
+    });
+    // Nothing tracked yet (e.g. during setup), so there is nothing to compare.
+    if (tracked.length === 0) continue;
+    if (tracked.some(({ total }) => total === actualCards)) continue;
+
+    const { minimumResources, additionalResourceProbabilities } =
+      game.probableGameState.getPlayerResourceProbabilities(playerName);
+    // Expected hand size, as shown in the overlay's Total column.
+    const displayedSummaryTotal = tracked.reduce(
+      (expected, { total, probability }) => expected + total * probability,
+      0
+    );
+
+    console.debug(
+      '[Catan Counter] No tracked resource state matches the hand count',
+      {
+        playerName,
+        displayedSummaryTotal,
+        displayedCardEstimate:
+          sum(minimumResources) + sum(additionalResourceProbabilities),
+        actualCards,
+        possibleTrackedTotals: [...new Set(tracked.map(({ total }) => total))],
+        actualCountMatchesPossibleState: false,
+        summaryDiffersFromActual:
+          Math.abs(displayedSummaryTotal - actualCards) > 1e-9,
+      }
+    );
   }
 }
 
