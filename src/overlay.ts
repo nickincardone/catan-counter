@@ -75,6 +75,20 @@ const STYLES = {
   `,
 };
 
+function escapeHtml(value: string): string {
+  return value.replace(
+    /[&<>"']/g,
+    character =>
+      ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;',
+      })[character]!
+  );
+}
+
 /**
  * Format resource name with proper capitalization
  */
@@ -378,7 +392,7 @@ function generateResourceProbabilityTable(): string {
       game.probableGameState!.getPlayerResourceProbabilities(player.name);
 
     table += '<tr>';
-    table += `<td style="padding: 8px; border: 1px solid #ddd; font-weight: bold; color: ${player.color};">${player.name}</td>`;
+    table += `<td style="padding: 8px; border: 1px solid #ddd; font-weight: bold; color: ${escapeHtml(player.color)};">${escapeHtml(player.name)}</td>`;
 
     resourceNames.forEach((resource, index) => {
       const resourceKey =
@@ -952,31 +966,35 @@ export function showYouPlayerDialog(): void {
     <p style="margin: 0 0 20px 0; color: #555;">
       Which player are you? This helps the extension track when resources are stolen "from you".
     </p>
-    <div id="player-buttons" style="display: flex; flex-direction: column; gap: 10px;">
-      ${game.players
-        .map(
-          player => `
-        <button 
-          data-player="${player.name}" 
-          style="
-            padding: 12px; 
-            border: 2px solid #3498db; 
-            background: #ecf0f1; 
-            border-radius: 6px; 
-            cursor: pointer; 
-            font-weight: bold;
-            transition: all 0.2s;
-          "
-          onmouseover="this.style.background='#3498db'; this.style.color='white';"
-          onmouseout="this.style.background='#ecf0f1'; this.style.color='black';"
-        >
-          ${player.name}
-        </button>
-      `
-        )
-        .join('')}
-    </div>
+    <div id="player-buttons" style="display: flex; flex-direction: column; gap: 10px;"></div>
   `;
+
+  const playerButtons = dialog.querySelector('#player-buttons');
+  if (playerButtons) {
+    game.players.forEach(player => {
+      const button = document.createElement('button');
+      button.dataset.player = player.name;
+      button.style.cssText = `
+        padding: 12px;
+        border: 2px solid #3498db;
+        background: #ecf0f1;
+        border-radius: 6px;
+        cursor: pointer;
+        font-weight: bold;
+        transition: all 0.2s;
+      `;
+      button.textContent = player.name;
+      button.addEventListener('mouseover', () => {
+        button.style.background = '#3498db';
+        button.style.color = 'white';
+      });
+      button.addEventListener('mouseout', () => {
+        button.style.background = '#ecf0f1';
+        button.style.color = 'black';
+      });
+      playerButtons.appendChild(button);
+    });
+  }
 
   backdrop.appendChild(dialog);
   document.body.appendChild(backdrop);

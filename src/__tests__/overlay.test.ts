@@ -1,6 +1,10 @@
 import { describe, it, expect, beforeEach } from '@jest/globals';
-import { showGameStateOverlay, setHistoryLoading } from '../overlay';
-import { resetGameState } from '../gameState';
+import {
+  showGameStateOverlay,
+  setHistoryLoading,
+  showYouPlayerDialog,
+} from '../overlay';
+import { ensurePlayerExists, resetGameState } from '../gameState';
 
 describe('overlay history loader', () => {
   beforeEach(() => {
@@ -25,5 +29,20 @@ describe('overlay history loader', () => {
     setHistoryLoading(false);
     expect(overlay!.textContent).not.toContain('Loading game history');
     expect(overlay!.querySelector('.catan-spinner')).toBeNull();
+  });
+
+  it('renders malicious player names as text, never HTML', () => {
+    const maliciousName = '<img src=x onerror="window.injected=true">';
+    ensurePlayerExists(maliciousName, '#3498db');
+
+    showYouPlayerDialog();
+
+    const button = document.querySelector<HTMLButtonElement>(
+      '#player-buttons button'
+    );
+    expect(button).toBeTruthy();
+    expect(button!.textContent).toBe(maliciousName);
+    expect(button!.querySelector('img')).toBeNull();
+    expect(button!.dataset.player).toBe(maliciousName);
   });
 });
