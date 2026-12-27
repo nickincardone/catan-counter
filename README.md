@@ -140,6 +140,7 @@ source.
    ```
 
 4. **Load in Chrome**
+
    - Open Chrome and navigate to `chrome://extensions/`
    - Enable "Developer mode" in the top right
    - Click "Load unpacked"
@@ -161,6 +162,12 @@ source.
 - **`npm run format`** - Format all files with Prettier
 - **`npm run format:check`** - Check if files are properly formatted
 - **`npm run dev`** - Development mode: auto-format and bundle on file changes
+
+### Pre-commit Checks
+
+After installing dependencies, Husky runs `lint-staged` before each commit.
+It formats staged TypeScript, JavaScript, JSON, Markdown, CSS, and YAML files
+with Prettier. Any formatting changes are added to the commit automatically.
 
 #### Testing Scripts
 
