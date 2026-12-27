@@ -717,9 +717,10 @@ function generateUnknownTransactionsDisplay(): string {
   }
 
   let display =
-    '<div style="margin: 15px 0; padding: 10px; background: #fff3cd; border: 1px solid #ffeaa7; border-radius: 6px;">';
+    '<details data-collapsible-section="unknown-transactions" open style="margin: 15px 0; padding: 10px; background: #fff3cd; border: 1px solid #ffeaa7; border-radius: 6px;">';
   display +=
-    '<h4 style="margin: 0 0 10px 0; color: #856404;">🔍 Unknown Transactions</h4>';
+    '<summary style="margin: 0; color: #856404; cursor: pointer; font-weight: bold;">🔍 Unknown Transactions</summary>';
+  display += '<div style="padding-top: 10px;">';
 
   unresolvedTransactions.forEach(transaction => {
     const timestamp = new Date(transaction.timestamp).toLocaleTimeString();
@@ -758,7 +759,7 @@ function generateUnknownTransactionsDisplay(): string {
       }
     }
 
-    display += '</div>';
+    display += '</div></details>';
   });
 
   display += '</div>';

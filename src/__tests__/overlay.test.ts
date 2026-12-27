@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from '@jest/globals';
+import { describe, it, expect, beforeEach, jest } from '@jest/globals';
 import {
   showGameStateOverlay,
   setHistoryLoading,
@@ -51,6 +51,17 @@ describe('overlay history loader', () => {
   it('collapses the information sections independently and preserves state on refresh', () => {
     game.hasRolledFirstDice = true;
     game.blockedDiceRolls = { 8: { wheat: 1 } };
+    jest
+      .spyOn(game.probableGameState, 'getUnknownTransactions')
+      .mockReturnValue([
+        {
+          id: 'unknown-1',
+          timestamp: Date.now(),
+          thief: 'Alice',
+          victim: 'Bob',
+          isResolved: false,
+        },
+      ]);
     showGameStateOverlay();
 
     const overlay = document.getElementById('catan-game-state-overlay')!;
@@ -63,9 +74,13 @@ describe('overlay history loader', () => {
     const blockedRobber = overlay.querySelector<HTMLDetailsElement>(
       '[data-collapsible-section="blocked-robber"]'
     )!;
+    const unknownTransactions = overlay.querySelector<HTMLDetailsElement>(
+      '[data-collapsible-section="unknown-transactions"]'
+    )!;
 
     devCards.open = false;
     blockedRobber.open = false;
+    unknownTransactions.open = false;
     expect(diceFrequency.open).toBe(true);
 
     updateGameStateDisplay();
@@ -83,6 +98,11 @@ describe('overlay history loader', () => {
     expect(
       overlay.querySelector<HTMLDetailsElement>(
         '[data-collapsible-section="blocked-robber"]'
+      )!.open
+    ).toBe(false);
+    expect(
+      overlay.querySelector<HTMLDetailsElement>(
+        '[data-collapsible-section="unknown-transactions"]'
       )!.open
     ).toBe(false);
   });
