@@ -180,9 +180,19 @@ with Prettier. Any formatting changes are added to the commit automatically.
 ### GitHub Releases
 
 Pull requests run the tests and build both browser packages. To publish ZIP
-packages as a GitHub Release, push a version tag such as `v1.2.0`. The release
-will include `catan-counter-chrome-v1.2.0.zip` and
-`catan-counter-firefox-v1.2.0.zip`. Local builds use the version in `package.json`.
+packages as a GitHub Release, bump the version with `npm version` from a clean
+working tree:
+
+```bash
+npm version patch # or minor / major
+git push --follow-tags
+```
+
+`npm version` updates `package.json` and `package-lock.json`, then creates a
+version commit and a `v*` Git tag (for example, `v1.1.2`). Pushing the branch
+and tag triggers the release workflow. The release includes
+`catan-counter-chrome-v1.1.2.zip` and `catan-counter-firefox-v1.1.2.zip`.
+Local builds use the version in `package.json`.
 
 ### Development Workflow
 
