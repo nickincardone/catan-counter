@@ -210,7 +210,7 @@ Local builds use the version in `package.json`.
    npm test
    ```
 
-4. **Reload extension** in Chrome (click refresh icon on extension card)
+4. **Reload extension** in the browser (click refresh icon on extension card in Chrome or the reload button in Firefox)
 
 5. **Test on colonist.io** by starting or joining a game
 
