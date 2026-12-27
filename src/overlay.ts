@@ -839,7 +839,6 @@ function resolveTransaction(
 function generateMainContent(): string {
   return `
     ${generateResourceProbabilityTable()}
-    <div style="font-size: 12px; color: #666; text-align: center; line-height: 1.1;">Counts are guaranteed; + values show expected extra cards. Expand a player for correlated hand outcomes.</div>
     ${generateUnknownTransactionsDisplay()}
     ${generateDevCardsDisplay()}
     <div style="font-size: 12px; color: #666; text-align: center; line-height: 1.1;">Cards in your hand are currently not counted</div>
