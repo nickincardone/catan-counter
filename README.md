@@ -93,6 +93,24 @@ Exported JSON shape:
 
 ## Installation
 
+### Install a release package
+
+Download the ZIP for your browser from the
+[GitHub Releases](../../releases) page. No Node.js or source build is needed.
+
+- **Chrome / Chromium:** Open `chrome://extensions/` and enable "Developer
+  mode". Drag the downloaded ZIP onto the extensions page to install it. Or
+  extract the ZIP, choose "Load unpacked", and select the package directory
+  containing `manifest.json`.
+- **Firefox:** Open `about:debugging#/runtime/this-firefox`, choose "Load
+  Temporary Add-on...", and select the downloaded Firefox ZIP. Temporary
+  add-ons are removed when Firefox closes.
+
+### Build manually from source
+
+Use these steps if you want to build the extension yourself or modify its
+source.
+
 ### Prerequisites
 
 - Node.js — version is pinned in [`.nvmrc`](.nvmrc) (currently Node 24). With
@@ -100,7 +118,7 @@ Exported JSON shape:
 - npm
 - Google Chrome (or another Chromium-based browser)
 
-### Setup
+### Build and load
 
 1. **Clone the repository**
 
@@ -151,6 +169,12 @@ Exported JSON shape:
 - **`npm run test:coverage`** - Run tests and generate coverage report
 - **`npm run test:ci`** - Run tests in CI mode (no watch, with coverage)
 - **`npm run test:update`** - Update Jest snapshots
+
+### GitHub Releases
+
+Pull requests run the tests and build both browser packages. To publish ZIP
+packages as a GitHub Release, push a version tag such as `v1.2.0`. The release
+will include `catan-counter-chrome.zip` and `catan-counter-firefox.zip`.
 
 ### Development Workflow
 
