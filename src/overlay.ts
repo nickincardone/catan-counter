@@ -650,19 +650,6 @@ function generateDiceChart(): string {
 }
 
 function generateBlockedDiceDisplay(): string {
-  // Check if there are any blocked dice rolls
-  const hasBlockedRolls = Object.keys(game.blockedDiceRolls).length > 0;
-
-  if (!hasBlockedRolls) {
-    return '';
-  }
-
-  let display =
-    '<details data-collapsible-section="blocked-robber" open style="margin: 15px 0;"><summary style="margin: 0 0 10px 0; text-align: center; cursor: pointer; font-weight: bold;">🔒 Blocked by Robber</summary>';
-  display +=
-    '<div style="background: #f8f9fa; padding: 10px; border-radius: 6px; font-size: 12px; line-height: 1.4;">';
-
-  // Collect all blocked entries
   const blockedEntries: Array<{
     number: number;
     resource: string;
@@ -681,7 +668,8 @@ function generateBlockedDiceDisplay(): string {
     });
   });
 
-  // Sort by dice number, then by resource
+  if (blockedEntries.length === 0) return '';
+
   blockedEntries.sort((a, b) => {
     if (a.number !== b.number) {
       return a.number - b.number;
@@ -689,12 +677,61 @@ function generateBlockedDiceDisplay(): string {
     return a.resource.localeCompare(b.resource);
   });
 
-  // Generate the display text
-  const blockedTexts = blockedEntries.map(
-    entry => `${entry.number} ${entry.resource}: ${entry.count}`
+  const totalBlocked = blockedEntries.reduce(
+    (total, entry) => total + entry.count,
+    0
   );
+  const blockedByNumber = new Map<number, typeof blockedEntries>();
+  blockedEntries.forEach(entry => {
+    const entries = blockedByNumber.get(entry.number) ?? [];
+    entries.push(entry);
+    blockedByNumber.set(entry.number, entries);
+  });
 
-  display += blockedTexts.join('<br>');
+  let display = `
+    <details data-collapsible-section="blocked-robber" open
+      style="margin: 15px 0; overflow: hidden; border: 1px solid #ead2c4; border-radius: 8px; background: #fffaf7;">
+      <summary style="display: flex; align-items: center; gap: 8px; padding: 10px 12px; cursor: pointer; color: #7f3024; background: linear-gradient(110deg, #fff4e8, #fff1f2); font-weight: bold;">
+        <span aria-hidden="true" style="font-size: 15px;">🔒</span>
+        <span style="flex: 1;">Blocked by Robber</span>
+        <span style="padding: 3px 8px; border-radius: 12px; color: #8f3124; background: #ffe3d5; font-size: 10px; font-weight: bold;">
+          ${totalBlocked} blocked
+        </span>
+      </summary>
+      <div style="padding: 5px 12px 9px; color: #54443d; background: #fffaf7; font-size: 12px; line-height: 1.4;">
+        <div style="padding: 3px 0 7px; color: #8a746b; font-size: 10px;">
+          Blocked production, grouped by dice roll
+        </div>`;
+
+  Array.from(blockedByNumber.entries()).forEach(([number, entries], index) => {
+    display += `
+      <div data-blocked-dice-roll="${number}" style="display: flex; align-items: center; gap: 10px; padding: 8px 0; ${index < blockedByNumber.size - 1 ? 'border-bottom: 1px solid #f0e2da;' : ''}">
+        <div style="display: flex; flex: 0 0 38px; flex-direction: column; align-items: center; justify-content: center; width: 38px; height: 38px; border: 1px solid #f0cbb9; border-radius: 8px; color: #8f3124; background: #fff1e9;">
+          <strong style="font-size: 15px; line-height: 17px;">${number}</strong>
+          <span style="font-size: 7px; letter-spacing: 0.6px;">ROLL</span>
+        </div>
+        <div style="display: flex; flex: 1; flex-wrap: wrap; gap: 6px;">
+          ${entries
+            .map(entry => {
+              const hasIcon = Object.prototype.hasOwnProperty.call(
+                RESOURCE_ICONS,
+                entry.resource
+              );
+              const icon = hasIcon
+                ? `<img src="${getResourceIconUrl(entry.resource as keyof typeof RESOURCE_ICONS)}" alt="" style="width: 18px; height: 18px; object-fit: contain;">`
+                : '';
+              return `
+                <div data-blocked-resource="${escapeHtml(entry.resource)}" style="display: inline-flex; align-items: center; gap: 5px; min-height: 28px; padding: 4px 7px; border: 1px solid #f0e2da; border-radius: 6px; background: #fff;">
+                  ${icon}
+                  <span>${escapeHtml(formatResourceName(entry.resource))}</span>
+                  <strong style="margin-left: 2px; color: #8f3124;">×${entry.count}</strong>
+                </div>`;
+            })
+            .join('')}
+        </div>
+      </div>`;
+  });
+
   display += '</div></details>';
 
   return display;

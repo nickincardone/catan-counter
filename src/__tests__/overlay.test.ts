@@ -110,6 +110,35 @@ describe('overlay history loader', () => {
     ).toBe(false);
   });
 
+  it('renders blocked production as grouped dice and resource chips', () => {
+    game.hasRolledFirstDice = true;
+    game.blockedDiceRolls = {
+      8: { wheat: 2, sheep: 1 },
+      6: { ore: 1 },
+    };
+
+    showGameStateOverlay();
+
+    const section = document.querySelector<HTMLElement>(
+      '[data-collapsible-section="blocked-robber"]'
+    )!;
+    const rolls = section.querySelectorAll('[data-blocked-dice-roll]');
+    expect(rolls).toHaveLength(2);
+    expect(rolls[0].getAttribute('data-blocked-dice-roll')).toBe('6');
+    expect(rolls[1].getAttribute('data-blocked-dice-roll')).toBe('8');
+    expect(
+      section
+        .querySelector('[data-blocked-resource="wheat"] img')
+        ?.getAttribute('src')
+    ).toBe('assets/wheat.svg');
+    expect(
+      section.querySelector('[data-blocked-resource="wheat"]')?.textContent
+    ).toContain('×2');
+    expect(section.querySelector('summary')?.textContent).toContain(
+      '4 blocked'
+    );
+  });
+
   it('keeps new unknown transactions inside the collapsed section on refresh', () => {
     game.hasRolledFirstDice = true;
     const unresolvedTransactions = [
