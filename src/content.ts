@@ -29,6 +29,19 @@ import { MessageOrderBuffer } from './messageOrderBuffer.js';
 // so an out-of-order row would permanently lock out everything before it.
 const messageBuffer = new MessageOrderBuffer(updateGameFromChat);
 let blockedFlushTimer: number | null = null;
+let developmentCardHandRefreshTimer: number | null = null;
+
+function scheduleDevelopmentCardHandRefresh(): void {
+  if (developmentCardHandRefreshTimer !== null) {
+    clearTimeout(developmentCardHandRefreshTimer);
+  }
+  // The purchase chat row can arrive before the drawn card finishes animating into hand.
+  developmentCardHandRefreshTimer = window.setTimeout(() => {
+    developmentCardHandRefreshTimer = null;
+    applyDevelopmentCardHandResolution();
+    updateGameStateDisplay();
+  }, 1000);
+}
 
 /**
  * Capture one rendered chat row: log it verbatim (the logger dedups by index
@@ -88,6 +101,7 @@ const chatMutationCallback = (mutationsList: MutationRecord[]) => {
       applyDevelopmentCardHandResolution();
       updateGameStateDisplay();
     });
+    scheduleDevelopmentCardHandRefresh();
   }
 };
 
@@ -191,6 +205,7 @@ function observeDevelopmentCardHand(): void {
         refreshScheduled = false;
         applyDevelopmentCardHandResolution();
         updateGameStateDisplay();
+        scheduleDevelopmentCardHandRefresh();
       });
     }
   });

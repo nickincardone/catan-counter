@@ -83,7 +83,34 @@ export function getPlayerDevelopmentCardCounts(playerNames: string[]): {
   return counts;
 }
 
-export function getDevelopmentCardCountsInHand(): DiscoveryCardType {
+export function getDevelopmentCardCountsInHand(
+  playerName: string
+): DiscoveryCardType {
+  const inventory = document.getElementById('player-card-inventory');
+  if (inventory) {
+    return getDevelopmentCardCountsFromImages(
+      inventory.querySelectorAll<HTMLImageElement>(
+        DEVELOPMENT_CARD_IMAGE_SELECTOR
+      )
+    );
+  }
+
+  const playerBlock = Array.from(
+    document.querySelectorAll<HTMLElement>(
+      '[data-player-information-container] [data-player-color]'
+    )
+  ).find(block => (block.textContent || '').includes(playerName));
+
+  return getDevelopmentCardCountsFromImages(
+    playerBlock?.querySelectorAll<HTMLImageElement>(
+      DEVELOPMENT_CARD_IMAGE_SELECTOR
+    ) ?? []
+  );
+}
+
+function getDevelopmentCardCountsFromImages(
+  images: Iterable<HTMLImageElement>
+): DiscoveryCardType {
   const counts: DiscoveryCardType = {
     knights: 0,
     victoryPoints: 0,
@@ -92,16 +119,49 @@ export function getDevelopmentCardCountsInHand(): DiscoveryCardType {
     monopolies: 0,
   };
 
-  document
-    .querySelectorAll<HTMLImageElement>(DEVELOPMENT_CARD_IMAGE_SELECTOR)
-    .forEach(image => {
-      const source = image.getAttribute('src')?.toLowerCase() ?? '';
-      if (source.includes('card_knight')) counts.knights++;
-      else if (source.includes('card_victory_point')) counts.victoryPoints++;
-      else if (source.includes('card_year_of_plenty')) counts.yearOfPlenties++;
-      else if (source.includes('card_road_building')) counts.roadBuilders++;
-      else if (source.includes('card_monopoly')) counts.monopolies++;
-    });
+  for (const image of images) {
+    const source = [
+      image.currentSrc,
+      image.getAttribute('src'),
+      image.getAttribute('alt'),
+      image.getAttribute('title'),
+      image.getAttribute('aria-label'),
+      typeof image.className === 'string' ? image.className : '',
+    ]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_');
+    const hasToken = (token: string) =>
+      source.includes(`_${token}_`) ||
+      source.startsWith(`${token}_`) ||
+      source.endsWith(`_${token}`);
+
+    if (source.includes('knight')) counts.knights++;
+    else if (
+      source.includes('victory_point') ||
+      source.includes('victorypoint') ||
+      hasToken('vp')
+    ) {
+      counts.victoryPoints++;
+    } else if (
+      source.includes('year_of_plenty') ||
+      source.includes('yearofplenty') ||
+      hasToken('yop')
+    ) {
+      counts.yearOfPlenties++;
+    } else if (
+      source.includes('road_building') ||
+      source.includes('roadbuilding') ||
+      source.includes('road_builder') ||
+      source.includes('roadbuilder') ||
+      hasToken('rb')
+    ) {
+      counts.roadBuilders++;
+    } else if (source.includes('monopoly') || source.includes('mono')) {
+      counts.monopolies++;
+    }
+  }
 
   return counts;
 }
@@ -110,7 +170,7 @@ export function getPlayerName(element: HTMLElement): string | null {
   const playerSpan = element.querySelector(
     'span[style*="font-weight:600"], span[style*="font-weight: 600"]'
   );
-  return playerSpan ? playerSpan.textContent || null : null;
+  return playerSpan?.textContent?.trim() || null;
 }
 
 export function getPlayerColor(element: HTMLElement): string {
@@ -128,7 +188,7 @@ export function getCurrentPlayerFromPage(
     'web-header-username'
   )[0];
   const currentPlayer = headerElement?.textContent?.trim() || null;
-  if (currentPlayer) {
+  if (currentPlayer && playerNames.includes(currentPlayer)) {
     console.log(`🎯 Auto-detected current player: ${currentPlayer}`);
     return currentPlayer;
   }

@@ -145,6 +145,21 @@ describe('dom utils', () => {
       );
     });
 
+    it('ignores a header username that is not an in-game player', () => {
+      document.body.innerHTML = `
+        <div class="web-header-username">AccountName</div>
+        <div data-player-information-container>
+          <div data-player-color="1"><div>Prager</div></div>
+          <div data-player-color="2"><div>Papke0773</div></div>
+        </div>
+      `;
+
+      expect(getCurrentPlayerFromPage(['Prager', 'Papke0773'])).toBe(
+        'Papke0773'
+      );
+      expect(getCurrentPlayerFromPage([])).toBeNull();
+    });
+
     it('returns an empty object when the panel is not present', () => {
       document.body.innerHTML = '<div>no panel</div>';
       expect(getPlayerCardCounts(['Mathe'])).toEqual({});
@@ -158,16 +173,66 @@ describe('dom utils', () => {
 
     it('counts card types from Colonist hand image sources', () => {
       document.body.innerHTML = `
-        <img class="cardImage-xOi_TXOs" src="https://cdn.colonist.io/dist/assets/card_knight.a58573f2154fa93a6319.svg">
-        <img class="cardImage-xOi_TXOs" src="https://cdn.colonist.io/dist/assets/card_monopoly.123.svg">
+        <div data-player-information-container>
+          <div data-player-color="1"><span>Alice</span>
+            <img class="cardImage-xOi_TXOs" src="https://cdn.colonist.io/dist/assets/card_knight.a58573f2154fa93a6319.svg">
+            <img class="cardImage-xOi_TXOs" src="https://cdn.colonist.io/dist/assets/card_victory_point.123.svg">
+            <img class="cardImage-xOi_TXOs" src="https://cdn.colonist.io/dist/assets/card_year_of_plenty.123.svg">
+            <img class="cardImage-xOi_TXOs" src="https://cdn.colonist.io/dist/assets/card_road_building.123.svg">
+            <img class="cardImage-xOi_TXOs" src="https://cdn.colonist.io/dist/assets/card_monopoly.123.svg">
+          </div>
+          <div data-player-color="2"><span>Bob</span>
+            <img class="cardImage-xOi_TXOs" src="https://cdn.colonist.io/dist/assets/card_knight.a58573f2154fa93a6319.svg">
+          </div>
+        </div>
+        <img class="cardImage-xOi_TXOs" src="https://cdn.colonist.io/dist/assets/card_mono.456.svg">
         <img class="other-image" src="https://cdn.colonist.io/dist/assets/card_knight.a58573f2154fa93a6319.svg">`;
 
-      expect(getDevelopmentCardCountsInHand()).toEqual({
+      expect(getDevelopmentCardCountsInHand('Alice')).toEqual({
         knights: 1,
-        victoryPoints: 0,
+        victoryPoints: 1,
+        yearOfPlenties: 1,
+        roadBuilders: 1,
+        monopolies: 1,
+      });
+    });
+
+    it('counts inventory cards but ignores flying and chat card images', () => {
+      document.body.innerHTML = `
+        <div data-player-information-container>
+          <div data-player-color="1"><span>Alice</span></div>
+        </div>
+        <div id="player-card-inventory">
+          <img draggable="false" class="cardImage-xOi_TXOs" src="https://cdn.colonist.io/dist/assets/card_vp.672597308e3a8f1100ae.svg">
+        </div>
+        <div>
+          <img draggable="false" class="cardImage-xOi_TXOs" src="https://cdn.colonist.io/dist/assets/card_yop.672597308e3a8f1100ae.svg">
+        </div>
+        <div data-index="12">
+          <img class="cardImage-xOi_TXOs" src="https://cdn.colonist.io/dist/assets/card_monopoly.chat.svg">
+        </div>`;
+
+      expect(getDevelopmentCardCountsInHand('Alice')).toEqual({
+        knights: 0,
+        victoryPoints: 1,
         yearOfPlenties: 0,
         roadBuilders: 0,
-        monopolies: 1,
+        monopolies: 0,
+      });
+    });
+
+    it('prefers the explicit Colonist hand inventory over player-panel nesting', () => {
+      document.body.innerHTML = `
+        <div data-player-information-container>
+          <div data-player-color="2"><span>Bob</span>
+            <div id="player-card-inventory">
+              <img draggable="false" class="cardImage-xOi_TXOs" src="https://cdn.colonist.io/dist/assets/card_vp.672597308e3a8f1100ae.svg">
+            </div>
+          </div>
+        </div>`;
+
+      expect(getDevelopmentCardCountsInHand('Alice')).toMatchObject({
+        victoryPoints: 1,
       });
     });
   });

@@ -1,6 +1,5 @@
 import { game, setYouPlayer, markYouPlayerAsked } from './gameState.js';
 import { downloadCurrentGameLog } from './messageLogger.js';
-import { getDevelopmentCardCountsInHand } from './domUtils.js';
 import type { DevelopmentCardType } from './developmentCardBeliefs.js';
 import { ResourceObjectType } from './types.js';
 
@@ -544,16 +543,10 @@ function generateDevCardsDisplay(): string {
    */
   const getDevCardIconUrl = (icon: string): string =>
     chrome.runtime.getURL(`assets/${icon}`);
-  const yourPlayer = game.players.find(
-    player => player.name === game.youPlayerName
-  );
-  const drawRanges = game.developmentCardBeliefs.getDrawRanges(
-    yourPlayer?.name,
-    yourPlayer ? getDevelopmentCardCountsInHand() : undefined
-  );
+  const drawRanges = game.developmentCardBeliefs.getDrawRanges();
 
   let display =
-    '<details data-collapsible-section="dev-cards" open style="margin: 15px 0;">';
+    '<details data-collapsible-section="dev-cards" open style="margin: 4px 0 15px;">';
   display += `<summary style="margin: 0 0 10px 0; text-align: center; cursor: pointer; font-weight: bold;">Development Cards Remaining: ${game.devCards}</summary>`;
   display +=
     '<div style="padding: 8px; background: #f8f9fa; border-radius: 6px; border: 1px solid #e9ecef;">';
@@ -717,7 +710,7 @@ function generateUnknownTransactionsDisplay(): string {
   }
 
   let display =
-    '<details data-collapsible-section="unknown-transactions" open style="margin: 15px 0; padding: 10px; background: #fff3cd; border: 1px solid #ffeaa7; border-radius: 6px;">';
+    '<details data-collapsible-section="unknown-transactions" open style="margin: 15px 0 4px; padding: 10px; background: #fff3cd; border: 1px solid #ffeaa7; border-radius: 6px;">';
   display +=
     '<summary style="margin: 0; color: #856404; cursor: pointer; font-weight: bold;">🔍 Unknown Transactions</summary>';
   display += '<div style="padding-top: 10px;">';

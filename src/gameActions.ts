@@ -279,10 +279,14 @@ function removeDevelopmentCardFromHand(
     console.warn(
       `Played ${cardType} for ${player.name}, but no development cards were recorded in hand`
     );
-    return;
+  } else {
+    player.developmentCardsHeld--;
   }
-  player.developmentCardsHeld--;
-  game.developmentCardBeliefs.recordPlay(player.name, type);
+  const inferredPurchase = game.developmentCardBeliefs.recordPlay(
+    player.name,
+    type
+  );
+  if (inferredPurchase) game.devCards = Math.max(0, game.devCards - 1);
 }
 
 /**

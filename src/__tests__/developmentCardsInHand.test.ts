@@ -56,4 +56,16 @@ describe('development cards held', () => {
       'Played Knight for Alice, but no development cards were recorded in hand'
     );
   });
+
+  it('uses the revealed card type even when the held-card counter is stale', () => {
+    buyDevCard('Alice');
+    buyDevCard('Alice');
+    game.players[0].developmentCardsHeld = 0;
+
+    useMonopoly('Alice');
+
+    expect(
+      game.developmentCardBeliefs.getDrawRanges().monopolies.maxCount
+    ).toBe(1);
+  });
 });

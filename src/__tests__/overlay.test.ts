@@ -78,6 +78,9 @@ describe('overlay history loader', () => {
       '[data-collapsible-section="unknown-transactions"]'
     )!;
 
+    expect(unknownTransactions.style.marginBottom).toBe('4px');
+    expect(devCards.style.marginTop).toBe('4px');
+
     devCards.open = false;
     blockedRobber.open = false;
     unknownTransactions.open = false;
@@ -171,9 +174,14 @@ describe('overlay history loader', () => {
     game.developmentCardBeliefs.recordPurchase('Alice');
     document.body.insertAdjacentHTML(
       'beforeend',
-      '<img class="cardImage-xOi_TXOs" src="https://cdn.colonist.io/dist/assets/card_knight.a58573f2154fa93a6319.svg">'
+      `<div data-player-information-container>
+        <div data-player-color="1"><span>Alice</span>
+          <img class="cardImage-xOi_TXOs" src="https://cdn.colonist.io/dist/assets/card_knight.a58573f2154fa93a6319.svg">
+        </div>
+      </div>`
     );
 
+    applyDevelopmentCardHandResolution();
     showGameStateOverlay();
 
     const overlay = document.getElementById('catan-game-state-overlay')!;
@@ -182,6 +190,68 @@ describe('overlay history loader', () => {
         .querySelector('[data-development-card-count="knights"]')
         ?.textContent?.trim()
     ).toBe('13 of 14');
+  });
+
+  it('uses every known card in the current player hand to narrow card ranges', () => {
+    ensurePlayerExists('Alice');
+    ensurePlayerExists('Bob');
+    game.youPlayerName = 'Alice';
+    game.hasRolledFirstDice = true;
+    for (let card = 0; card < 5; card++) {
+      game.developmentCardBeliefs.recordPurchase('Alice');
+    }
+    game.developmentCardBeliefs.recordPurchase('Bob');
+    game.developmentCardBeliefs.recordPurchase('Bob');
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      `<div data-player-information-container>
+        <div data-player-color="1"><span>Alice</span>
+          <div data-development-card><div>5</div></div>
+          <img class="cardImage-xOi_TXOs" src="https://cdn.colonist.io/dist/assets/card_knight.one.svg">
+          <img class="cardImage-xOi_TXOs" src="https://cdn.colonist.io/dist/assets/card_victory_point.svg">
+          <img class="cardImage-xOi_TXOs" src="https://cdn.colonist.io/dist/assets/card_year_of_plenty.svg">
+          <img class="cardImage-xOi_TXOs" src="https://cdn.colonist.io/dist/assets/card_road_building.svg">
+          <img class="cardImage-xOi_TXOs" src="https://cdn.colonist.io/dist/assets/card_monopoly.svg">
+        </div>
+        <div data-player-color="2"><span>Bob</span>
+          <div data-development-card><div>2</div></div>
+        </div>
+      </div>
+      <div data-index="99">
+        <img class="cardImage-xOi_TXOs" src="https://cdn.colonist.io/dist/assets/card_knight.chat.svg">
+        <img class="cardImage-xOi_TXOs" src="https://cdn.colonist.io/dist/assets/card_monopoly.chat.svg">
+      </div>`
+    );
+
+    applyDevelopmentCardHandResolution();
+    showGameStateOverlay();
+
+    const overlay = document.getElementById('catan-game-state-overlay')!;
+    expect(
+      overlay
+        .querySelector('[data-development-card-count="knights"]')
+        ?.textContent?.trim()
+    ).toBe('11 - 13 of 14');
+    expect(
+      overlay
+        .querySelector('[data-development-card-count="victoryPoints"]')
+        ?.textContent?.trim()
+    ).toBe('2 - 4 of 5');
+    expect(
+      overlay
+        .querySelector('[data-development-card-count="yearOfPlenties"]')
+        ?.textContent?.trim()
+    ).toBe('0 - 1 of 2');
+    expect(
+      overlay
+        .querySelector('[data-development-card-count="roadBuilders"]')
+        ?.textContent?.trim()
+    ).toBe('0 - 1 of 2');
+    expect(
+      overlay
+        .querySelector('[data-development-card-count="monopolies"]')
+        ?.textContent?.trim()
+    ).toBe('0 - 1 of 2');
   });
 
   it('shows remaining-card and draw-probability ranges after a hidden purchase', () => {
@@ -235,11 +305,12 @@ describe('overlay history loader', () => {
       'beforeend',
       `<div data-player-information-container>
         <div data-player-color="1"><span>Alice</span>
-          <div data-development-card><div>1</div></div></div>
+          <div data-development-card><div>1</div></div>
+          <img class="cardImage-xOi_TXOs" src="https://cdn.colonist.io/dist/assets/card_knight.a58573f2154fa93a6319.svg">
+        </div>
         <div data-player-color="2"><span>Bob</span>
           <div data-development-card><div>0</div></div></div>
-      </div>
-      <img class="cardImage-xOi_TXOs" src="https://cdn.colonist.io/dist/assets/card_knight.a58573f2154fa93a6319.svg">`
+      </div>`
     );
 
     applyDevelopmentCardHandResolution();
@@ -254,5 +325,34 @@ describe('overlay history loader', () => {
         .querySelector('[data-development-card-count="knights"]')
         ?.textContent?.trim()
     ).toBe('11 - 12 of 14');
+  });
+
+  it('recognizes a Monopoly card in hand from Colonist abbreviated asset names', () => {
+    ensurePlayerExists('Alice');
+    game.youPlayerName = 'Alice';
+    game.hasRolledFirstDice = true;
+    game.devCards = 23;
+    game.developmentCardBeliefs.recordPurchase('Alice');
+    game.developmentCardBeliefs.recordPurchase('Alice');
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      `<div data-player-information-container>
+        <div data-player-color="1"><span>Alice</span>
+          <div data-development-card><div>1</div></div>
+          <img class="cardImage-xOi_TXOs" src="https://cdn.colonist.io/dist/assets/card_mono.a58573f2154fa93a6319.svg">
+        </div>
+      </div>
+      `
+    );
+
+    applyDevelopmentCardHandResolution();
+    showGameStateOverlay();
+
+    const overlay = document.getElementById('catan-game-state-overlay')!;
+    expect(
+      overlay
+        .querySelector('[data-development-card-count="monopolies"]')
+        ?.textContent?.trim()
+    ).toBe('0 - 1 of 2');
   });
 });

@@ -1,5 +1,8 @@
 import { describe, it, expect, beforeEach } from '@jest/globals';
-import { updateGameFromChat } from '../chatParser';
+import {
+  applyDevelopmentCardHandResolution,
+  updateGameFromChat,
+} from '../chatParser';
 import {
   resetGameState,
   game,
@@ -27,6 +30,305 @@ describe('Chat Parser Integration - Steal Tracker Scenario', () => {
 
     expect(autoDetectCurrentPlayer()).toBe(true);
     expect(game.youPlayerName).toBe('Papke0773');
+  });
+
+  it('counts consecutive public Monopoly plays when one hand is unmodeled', () => {
+    ensurePlayerExists('Prager');
+    ensurePlayerExists('Papke0773');
+    game.developmentCardBeliefs.recordPurchase('Prager');
+
+    const makeMessage = (index: number, playerName: string) => {
+      const message = document.createElement('div');
+      message.setAttribute('data-index', String(index));
+      message.innerHTML = `<span style="font-weight:600">${playerName}</span> used Monopoly`;
+      return message;
+    };
+
+    updateGameFromChat(makeMessage(0, 'Prager'));
+    expect(
+      game.developmentCardBeliefs.getDrawRanges().monopolies.maxCount
+    ).toBe(1);
+
+    updateGameFromChat(makeMessage(1, 'Papke0773'));
+    expect(
+      game.developmentCardBeliefs.getDrawRanges().monopolies.maxCount
+    ).toBe(0);
+  });
+
+  it('does not reconcile a stale zero hand count before a public Knight play', () => {
+    ensurePlayerExists('Soane');
+    const soane = game.players.find(player => player.name === 'Soane')!;
+    soane.developmentCardsHeld = 1;
+    game.developmentCardBeliefs.recordPurchase('Soane');
+    document.body.innerHTML = `
+      <div data-player-information-container>
+        <div data-player-color="1"><span>Soane</span>
+          <div data-development-card><div>0</div></div>
+        </div>
+      </div>
+    `;
+
+    applyDevelopmentCardHandResolution();
+    expect(soane.developmentCardsHeld).toBe(1);
+
+    const message = document.createElement('div');
+    message.setAttribute('data-index', '0');
+    message.innerHTML =
+      '<span style="font-weight:600">Soane</span> used Knight';
+    updateGameFromChat(message);
+
+    expect(soane.developmentCardsHeld).toBe(0);
+    expect(game.developmentCardBeliefs.getDrawRanges().knights).toMatchObject({
+      minCount: 13,
+      maxCount: 13,
+    });
+  });
+
+  it('recognizes a Road Building play when the card name is supplied by its image alt', () => {
+    ensurePlayerExists('Soane');
+    const soane = game.players.find(player => player.name === 'Soane')!;
+    soane.developmentCardsHeld = 1;
+    game.developmentCardBeliefs.recordPurchase('Soane');
+
+    const message = document.createElement('div');
+    message.setAttribute('data-index', '0');
+    message.innerHTML = `
+      <span><span style="font-weight:600">Soane</span> used </span>
+      <div><span><img alt="Road Building"></span></div>
+    `;
+    updateGameFromChat(message);
+
+    expect(
+      game.developmentCardBeliefs.getDrawRanges().roadBuilders
+    ).toMatchObject({
+      minCount: 1,
+      maxCount: 1,
+    });
+  });
+
+  it('recognizes a Road Building play from the card image source without alt text', () => {
+    ensurePlayerExists('Soane');
+    game.developmentCardBeliefs.recordPurchase('Soane');
+
+    const message = document.createElement('div');
+    message.setAttribute('data-index', '0');
+    message.innerHTML = `
+      <span><span style="font-weight:600">Soane</span> used</span>
+      <img class="cardImage-xOi_TXOs" src="https://cdn.colonist.io/dist/assets/card_rb.672597308e3a8f1100ae.svg">
+    `;
+    updateGameFromChat(message);
+
+    expect(
+      game.developmentCardBeliefs.getDrawRanges().roadBuilders
+    ).toMatchObject({
+      minCount: 1,
+      maxCount: 1,
+    });
+  });
+
+  it('does not count a flying opponent card as a card in the current hand', () => {
+    ensurePlayerExists('Alice');
+    ensurePlayerExists('Bob');
+    game.youPlayerName = 'Alice';
+    game.devCards = 24;
+    game.developmentCardBeliefs.recordPurchase('Bob');
+    document.body.innerHTML = `
+      <div id="player-card-inventory"></div>
+      <div class="card-flight">
+        <img draggable="false" class="cardImage-xOi_TXOs" src="https://cdn.colonist.io/dist/assets/card_yop.672597308e3a8f1100ae.svg">
+      </div>`;
+
+    applyDevelopmentCardHandResolution();
+
+    const message = document.createElement('div');
+    message.setAttribute('data-index', '0');
+    message.innerHTML = `
+      <span style="font-weight:600">Bob</span> used
+      <img class="cardImage-xOi_TXOs" src="https://cdn.colonist.io/dist/assets/card_yop.672597308e3a8f1100ae.svg">
+    `;
+    updateGameFromChat(message);
+
+    expect(game.devCards).toBe(24);
+    expect(
+      game.developmentCardBeliefs.getDrawRanges().yearOfPlenties
+    ).toMatchObject({
+      minCount: 1,
+      maxCount: 1,
+    });
+  });
+
+  it('updates player hand counts without inferring hidden purchases from the panel', () => {
+    ensurePlayerExists('Alice');
+    ensurePlayerExists('Bob');
+    document.body.innerHTML = `
+      <div data-player-information-container>
+        <div data-player-color="1"><span>Alice</span>
+          <div data-development-card><div>0</div></div>
+        </div>
+        <div data-player-color="2"><span>Bob</span>
+          <div data-development-card><div>2</div></div>
+        </div>
+      </div>
+    `;
+
+    applyDevelopmentCardHandResolution();
+
+    expect(game.devCards).toBe(25);
+    expect(
+      game.players.find(player => player.name === 'Bob')?.developmentCardsHeld
+    ).toBe(2);
+    const ranges = game.developmentCardBeliefs.getDrawRanges();
+    expect(ranges.knights.minCount).toBe(14);
+    expect(ranges.knights.maxCount).toBe(14);
+    expect(ranges.victoryPoints.minCount).toBe(5);
+    expect(ranges.victoryPoints.maxCount).toBe(5);
+  });
+
+  it('produces the same card ranges for live updates and history replay', () => {
+    const makeMessage = (
+      index: number,
+      playerName: string,
+      text: string,
+      cardAlt?: string
+    ) => {
+      const message = document.createElement('div');
+      message.setAttribute('data-index', String(index));
+      message.innerHTML = `
+        <span style="font-weight:600">${playerName}</span> ${text}
+        ${cardAlt ? `<img alt="${cardAlt}">` : ''}
+      `;
+      return message;
+    };
+    const setup = () => {
+      ensurePlayerExists('Alice');
+      ensurePlayerExists('Bob');
+      game.youPlayerName = 'Alice';
+      document.body.innerHTML = `
+        <div data-player-information-container>
+          <div data-player-color="1"><span>Alice</span>
+            <div data-development-card><div>1</div></div>
+            <img class="cardImage-xOi_TXOs" src="https://cdn.colonist.io/dist/assets/card_knight.svg">
+          </div>
+          <div data-player-color="2"><span>Bob</span>
+            <div data-development-card><div>0</div></div>
+          </div>
+        </div>
+      `;
+    };
+    const events = [
+      makeMessage(0, 'Alice', 'bought a development card', 'Development Card'),
+      makeMessage(1, 'Bob', 'bought a development card', 'Development Card'),
+      makeMessage(2, 'Bob', 'used Road Building'),
+    ];
+
+    setup();
+    updateGameFromChat(events[0]);
+    applyDevelopmentCardHandResolution();
+    updateGameFromChat(events[1]);
+    updateGameFromChat(events[2]);
+    const liveRanges = game.developmentCardBeliefs.getDrawRanges();
+
+    resetGameState();
+    setup();
+    events.forEach(updateGameFromChat);
+    applyDevelopmentCardHandResolution();
+    expect(game.developmentCardBeliefs.getDrawRanges()).toEqual(liveRanges);
+  });
+
+  it('resolves a VP card shown in the separate hand UI', () => {
+    ensurePlayerExists('Alice');
+    ensurePlayerExists('Bob');
+    game.youPlayerName = 'Alice';
+    game.devCards = 23;
+    game.developmentCardBeliefs.recordPurchase('Alice');
+    game.developmentCardBeliefs.recordPurchase('Bob');
+    document.body.innerHTML = `
+      <div data-player-information-container>
+        <div data-player-color="1"><span>Alice</span>
+          <div data-development-card><div>1</div></div>
+        </div>
+        <div data-player-color="2"><span>Bob</span>
+          <div data-development-card><div>1</div></div>
+        </div>
+      </div>
+      <div id="player-card-inventory">
+        <img draggable="false" class="cardImage-xOi_TXOs" src="https://cdn.colonist.io/dist/assets/card_vp.672597308e3a8f1100ae.svg">
+      </div>
+      <div data-index="12">
+        <img class="cardImage-xOi_TXOs" src="https://cdn.colonist.io/dist/assets/card_monopoly.chat.svg">
+      </div>`;
+
+    applyDevelopmentCardHandResolution();
+
+    const ranges = game.developmentCardBeliefs.getDrawRanges();
+    expect(ranges.victoryPoints).toMatchObject({
+      minCount: 3,
+      maxCount: 4,
+    });
+    expect(ranges.knights).toMatchObject({ minCount: 13, maxCount: 14 });
+    expect(game.devCards).toBe(23);
+  });
+
+  it('keeps an opponent purchase unknown when the current player hand is unchanged', () => {
+    ensurePlayerExists('Alice');
+    ensurePlayerExists('Bob');
+    game.youPlayerName = 'Alice';
+    game.developmentCardBeliefs.recordPurchase('Alice');
+    document.body.innerHTML = `
+      <div id="player-card-inventory">
+        <img draggable="false" class="cardImage-xOi_TXOs" src="https://cdn.colonist.io/dist/assets/card_vp.672597308e3a8f1100ae.svg">
+      </div>`;
+    applyDevelopmentCardHandResolution();
+    expect(
+      game.developmentCardBeliefs.getDrawRanges().victoryPoints
+    ).toMatchObject({
+      minCount: 4,
+      maxCount: 4,
+    });
+
+    game.developmentCardBeliefs.recordPurchase('Bob');
+    applyDevelopmentCardHandResolution();
+
+    expect(
+      game.developmentCardBeliefs.getDrawRanges().victoryPoints
+    ).toMatchObject({
+      minCount: 3,
+      maxCount: 4,
+    });
+  });
+
+  it('matches a purchase to the current player despite whitespace in the chat name', () => {
+    ensurePlayerExists('Alice');
+    game.youPlayerName = 'Alice';
+    const message = document.createElement('div');
+    message.setAttribute('data-index', '0');
+    message.innerHTML = `
+      <span style="font-weight:600"> Alice </span> bought a development card
+      <img alt="Development Card">
+    `;
+    updateGameFromChat(message);
+    document.body.innerHTML = `
+      <div id="player-card-inventory"></div>`;
+
+    applyDevelopmentCardHandResolution();
+    expect(
+      game.developmentCardBeliefs.getDrawRanges().victoryPoints
+    ).toMatchObject({
+      minCount: 4,
+      maxCount: 5,
+    });
+
+    document.getElementById('player-card-inventory')!.innerHTML = `
+      <img draggable="false" class="cardImage-xOi_TXOs" src="https://cdn.colonist.io/dist/assets/card_vp.672597308e3a8f1100ae.svg">`;
+    applyDevelopmentCardHandResolution();
+
+    expect(game.devCards).toBe(24);
+    expect(
+      game.developmentCardBeliefs.getDrawRanges().victoryPoints
+    ).toMatchObject({
+      minCount: 4,
+      maxCount: 4,
+    });
   });
 
   // KNOWN BUG (it.failing): this real-game log reproduces a variant-engine crash.
