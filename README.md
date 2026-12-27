@@ -1,6 +1,6 @@
-# Catan Counter Chrome Extension
+# Catan Counter Browser Extension
 
-A Chrome extension that automatically tracks game state for Settlers of Catan games played on [colonist.io](https://colonist.io). The extension monitors chat messages and maintains a real-time count of resources, development cards, dice rolls, and player statistics using advanced probabilistic variant tracking.
+A browser extension that automatically tracks game state for Settlers of Catan games played on [colonist.io](https://colonist.io). It monitors chat messages and maintains a real-time count of resources, development cards, dice rolls, and player statistics using probabilistic variant tracking.
 
 ## Features
 
@@ -116,7 +116,7 @@ source.
 - Node.js — version is pinned in [`.nvmrc`](.nvmrc) (currently Node 24). With
   [nvm](https://github.com/nvm-sh/nvm) installed, run `nvm use` in the repo root.
 - npm
-- Google Chrome (or another Chromium-based browser)
+- Chromium-based browser and/or Firefox
 
 ### Build and load
 
@@ -353,8 +353,8 @@ All modules are bundled into a single `dist/content.js` file using Rollup for op
 
 ### Browser Compatibility
 
-- Chrome (primary target)
-- Other Chromium-based browsers (Edge, Brave, etc.)
+- Chrome and other Chromium-based browsers (Edge, Brave, etc.)
+- Firefox
 
 ## Project Structure
 
