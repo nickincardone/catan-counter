@@ -3,8 +3,9 @@ import {
   showGameStateOverlay,
   setHistoryLoading,
   showYouPlayerDialog,
+  updateGameStateDisplay,
 } from '../overlay';
-import { ensurePlayerExists, resetGameState } from '../gameState';
+import { ensurePlayerExists, game, resetGameState } from '../gameState';
 
 describe('overlay history loader', () => {
   beforeEach(() => {
@@ -44,5 +45,44 @@ describe('overlay history loader', () => {
     expect(button!.textContent).toBe(maliciousName);
     expect(button!.querySelector('img')).toBeNull();
     expect(button!.dataset.player).toBe(maliciousName);
+  });
+
+  it('collapses the information sections independently and preserves state on refresh', () => {
+    game.hasRolledFirstDice = true;
+    game.blockedDiceRolls = { 8: { wheat: 1 } };
+    showGameStateOverlay();
+
+    const overlay = document.getElementById('catan-game-state-overlay')!;
+    const devCards = overlay.querySelector<HTMLDetailsElement>(
+      '[data-collapsible-section="dev-cards"]'
+    )!;
+    const diceFrequency = overlay.querySelector<HTMLDetailsElement>(
+      '[data-collapsible-section="dice-frequency"]'
+    )!;
+    const blockedRobber = overlay.querySelector<HTMLDetailsElement>(
+      '[data-collapsible-section="blocked-robber"]'
+    )!;
+
+    devCards.open = false;
+    blockedRobber.open = false;
+    expect(diceFrequency.open).toBe(true);
+
+    updateGameStateDisplay();
+
+    expect(
+      overlay.querySelector<HTMLDetailsElement>(
+        '[data-collapsible-section="dev-cards"]'
+      )!.open
+    ).toBe(false);
+    expect(
+      overlay.querySelector<HTMLDetailsElement>(
+        '[data-collapsible-section="dice-frequency"]'
+      )!.open
+    ).toBe(true);
+    expect(
+      overlay.querySelector<HTMLDetailsElement>(
+        '[data-collapsible-section="blocked-robber"]'
+      )!.open
+    ).toBe(false);
   });
 });

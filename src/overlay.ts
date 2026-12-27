@@ -434,8 +434,9 @@ function generateDevCardsDisplay(): string {
   const getDevCardIconUrl = (icon: string): string =>
     chrome.runtime.getURL(`assets/${icon}`);
 
-  let display = '<div style="margin: 15px 0;">';
-  display += `<h4 style="margin: 0 0 10px 0; text-align: center;">Development Cards Remaining: ${game.devCards}</h4>`;
+  let display =
+    '<details data-collapsible-section="dev-cards" open style="margin: 15px 0;">';
+  display += `<summary style="margin: 0 0 10px 0; text-align: center; cursor: pointer; font-weight: bold;">Development Cards Remaining: ${game.devCards}</summary>`;
   display +=
     '<div style="display: flex; justify-content: space-around; align-items: center; padding: 10px; background: #f8f9fa; border-radius: 6px; border: 1px solid #e9ecef;">';
 
@@ -466,7 +467,7 @@ function generateDevCardsDisplay(): string {
     `;
   });
 
-  display += '</div></div>';
+  display += '</div></details>';
   return display;
 }
 
@@ -475,7 +476,7 @@ function generateDiceChart(): string {
   const chartHeight = 120;
 
   let chart =
-    '<div style="margin: 15px 0;"><h4 style="margin: 0 0 10px 0; text-align: center;">Dice Roll Frequency</h4>';
+    '<details data-collapsible-section="dice-frequency" open style="margin: 15px 0;"><summary style="margin: 0 0 10px 0; text-align: center; cursor: pointer; font-weight: bold;">Dice Roll Frequency</summary>';
   chart +=
     '<div style="display: flex; align-items: end; justify-content: space-between; height: ' +
     chartHeight +
@@ -506,7 +507,7 @@ function generateDiceChart(): string {
     `;
   }
 
-  chart += '</div></div>';
+  chart += '</div></details>';
   return chart;
 }
 
@@ -519,7 +520,7 @@ function generateBlockedDiceDisplay(): string {
   }
 
   let display =
-    '<div style="margin: 15px 0;"><h4 style="margin: 0 0 10px 0; text-align: center;">🔒 Blocked by Robber</h4>';
+    '<details data-collapsible-section="blocked-robber" open style="margin: 15px 0;"><summary style="margin: 0 0 10px 0; text-align: center; cursor: pointer; font-weight: bold;">🔒 Blocked by Robber</summary>';
   display +=
     '<div style="background: #f8f9fa; padding: 10px; border-radius: 6px; font-size: 12px; line-height: 1.4;">';
 
@@ -556,7 +557,7 @@ function generateBlockedDiceDisplay(): string {
   );
 
   display += blockedTexts.join('<br>');
-  display += '</div></div>';
+  display += '</div></details>';
 
   return display;
 }
@@ -788,6 +789,13 @@ function generateWaitingContent(): string {
 }
 
 function updateOverlayContent(overlay: HTMLDivElement): void {
+  const sectionOpenStates = new Map(
+    Array.from(
+      overlay.querySelectorAll<HTMLDetailsElement>(
+        'details[data-collapsible-section]'
+      )
+    ).map(details => [details.dataset.collapsibleSection!, details.open])
+  );
   const contentDisplay = isMinimized ? 'none' : 'block';
   const mainContent = isLoadingHistory
     ? generateLoadingContent()
@@ -845,6 +853,15 @@ function updateOverlayContent(overlay: HTMLDivElement): void {
     </div>
   `;
 
+  overlay
+    .querySelectorAll<HTMLDetailsElement>('details[data-collapsible-section]')
+    .forEach(details => {
+      const previousState = sectionOpenStates.get(
+        details.dataset.collapsibleSection!
+      );
+      if (previousState !== undefined) details.open = previousState;
+    });
+
   // Add minimize button functionality
   const minimizeBtn = overlay.querySelector(
     '#minimize-btn'
@@ -889,7 +906,7 @@ function toggleMinimize(): void {
 }
 
 export function showGameStateOverlay(): void {
-  if (!gameStateOverlay) {
+  if (!gameStateOverlay || !document.body.contains(gameStateOverlay)) {
     gameStateOverlay = createGameStateOverlay();
     document.body.appendChild(gameStateOverlay);
   } else {
