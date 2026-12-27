@@ -125,13 +125,20 @@ Exported JSON shape:
    - Open Chrome and navigate to `chrome://extensions/`
    - Enable "Developer mode" in the top right
    - Click "Load unpacked"
-   - Select the `catan-counter` folder
+   - Select the `dist/chrome` folder
+
+5. **Load in Firefox**
+   - Open Firefox and navigate to `about:debugging#/runtime/this-firefox`
+   - Click "Load Temporary Add-on..."
+   - Select `dist/firefox/manifest.json`
 
 ## Development
 
 ### Available Scripts
 
-- **`npm run build`** - Bundle TypeScript modules into single JavaScript file using Rollup
+- **`npm run build`** - Build Chrome and Firefox extension packages
+- **`npm run build:chrome`** - Build the Chrome extension
+- **`npm run build:firefox`** - Build the Firefox extension
 - **`npm run watch`** - Watch for TypeScript changes and auto-bundle
 - **`npm run format`** - Format all files with Prettier
 - **`npm run format:check`** - Check if files are properly formatted
@@ -345,7 +352,8 @@ catan-counter/
 │       ├── gameActions.test.ts          # Game action tests
 │       ├── chatParser.integration.test.ts # Chat parser integration tests
 │       └── scenarios/                   # Test HTML scenarios
-├── manifest.json               # Chrome extension manifest
+├── manifest.chrome.json        # Chrome extension manifest template
+├── manifest.firefox.json       # Firefox extension manifest template
 ├── overlay.css                # Styling for game overlay
 ├── dist/                      # Gitignored bundled JavaScript output
 ├── rollup.config.js           # Rollup bundler configuration

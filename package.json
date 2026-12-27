@@ -4,7 +4,9 @@
   "description": "",
   "main": "dist/content.js",
   "scripts": {
-    "build": "rollup -c",
+    "build": "node scripts/build-extension.js",
+    "build:chrome": "node scripts/build-extension.js chrome",
+    "build:firefox": "node scripts/build-extension.js firefox",
     "watch": "rollup -c -w",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
