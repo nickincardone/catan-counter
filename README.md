@@ -318,7 +318,7 @@ The codebase is organized into focused modules for better maintainability:
 - **`messageLogger.ts`** - Records raw chat messages per game, persists them to `chrome.storage.local`, and exports them as JSON
 - **`content.ts`** - Main entry point, initialization, and mutation observer setup
 
-All modules are bundled into a single `content.js` file using Rollup for optimal browser performance.
+All modules are bundled into a single `dist/content.js` file using Rollup for optimal browser performance.
 
 ### Browser Compatibility
 
@@ -347,7 +347,7 @@ catan-counter/
 │       └── scenarios/                   # Test HTML scenarios
 ├── manifest.json               # Chrome extension manifest
 ├── overlay.css                # Styling for game overlay
-├── content.js                 # Bundled JavaScript output (generated)
+├── dist/                      # Gitignored bundled JavaScript output
 ├── rollup.config.js           # Rollup bundler configuration
 ├── jest.config.js             # Jest testing configuration
 ├── jest.setup.ts              # Test environment setup

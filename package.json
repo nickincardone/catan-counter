@@ -2,7 +2,7 @@
   "name": "catan-counter",
   "version": "1.0.0",
   "description": "",
-  "main": "content.js",
+  "main": "dist/content.js",
   "scripts": {
     "build": "rollup -c",
     "watch": "rollup -c -w",

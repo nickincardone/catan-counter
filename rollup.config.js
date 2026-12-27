@@ -3,7 +3,7 @@ import typescript from '@rollup/plugin-typescript';
 export default {
   input: 'src/content.ts',
   output: {
-    file: 'content.js',
+    file: 'dist/content.js',
     format: 'iife', // Immediately Invoked Function Expression - perfect for browser extensions
     name: 'CatanCounter',
   },

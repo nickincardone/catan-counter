@@ -14,7 +14,7 @@
   "content_scripts": [
     {
       "matches": ["https://colonist.io/*"],
-      "js": ["content.js"],
+      "js": ["dist/content.js"],
       "run_at": "document_start"
     }
   ]
