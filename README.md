@@ -16,7 +16,7 @@ A browser extension that automatically tracks game state for Settlers of Catan g
 ### 📊 **Enhanced User Interface**
 
 - **Modern Overlay**: Clean, organized display with resource tables and dice roll charts
-- **Probabilistic Resource Display**: Shows guaranteed resources plus probability of additional resources
+- **Probabilistic Resource Display**: Shows guaranteed resources plus expected additional cards, with expandable correlated hand outcomes
 - **Draggable & Resizable**: Move and scale the overlay to your preference
 - **Minimize/Maximize**: Collapse to header-only for minimal screen usage
 - **Responsive Tables**: Color-coded resource tracking with remaining bank resources
@@ -85,7 +85,7 @@ Exported JSON shape:
 - **Variant Tree System**: When uncertainty exists (like unknown resource steals), creates a tree of possible game states with calculated probabilities
 - **Smart Variant Resolution**: Automatically eliminates impossible variants when players take actions that reveal information
 - **Dynamic Probability Calculations**: Real-time recalculation of resource probabilities as new information becomes available
-- **Probabilistic Resource Display**: Shows minimum guaranteed resources and probability of having additional resources (e.g., "2 +67%" means at least 2 guaranteed, 67% chance of more)
+- **Probabilistic Resource Display**: Shows minimum guaranteed resources plus the expected number of extra cards (e.g., "2 +0.67"). Expand a player to see correlated possible hands and their probabilities.
 - **Branch Elimination**: When players make offers or spend resources, impossible variants are automatically pruned
 - **Automatic Deduction**: Single-resource-type steals are instantly resolved without creating variants
 - **Unknown-Transaction Refinement**: after every message the tracker collapses the whole tree when every variant agrees on the current hands — historical steals that no longer affect anyone's cards (e.g. a card that made a round trip) retire from the Unknown Transactions list instead of lingering forever. Two additional _approximate_ refinements — culling outcome branches below 3% probability and auto-resolving steals once one outcome reaches ≥95% — are gated behind `trackerConfig.approximateRefinements` (`src/trackerConfig.ts`, off by default, so the tracker only ever states what provably follows from the chat)
@@ -279,10 +279,11 @@ The overlay features an organized, visual layout with:
 #### 📋 **Resource Tables**
 
 - **Main Resource Table**: Shows current known resource counts for each player
-- **Probability Table**: Displays minimum guaranteed resources and probability of additional resources
+- **Probability Table**: Displays minimum guaranteed resources and the expected number of extra cards; expand a player to see correlated possible hands
+- **Resource Totals**: Shows each player's expected hand total and the expected total in play for each resource
 - **Header columns** with resource emojis (🐑🌾🧱🌲⛰️) and remaining bank resources
 - **Color-coded cells** for easy resource identification
-- **Probabilistic Display**: Format like "2 +67%" (2 guaranteed, 67% chance of more)
+- **Probabilistic Display**: Format like "2 +0.67" (2 guaranteed, 0.67 expected extra cards)
 
 #### 📊 **Dice Roll Chart**
 

@@ -359,9 +359,28 @@ function generateResourceProbabilityTable(): string {
     '#f4bb2522',
     '#9fa4a122',
   ];
+  const resourceLabels = {
+    tree: 'Wood',
+    brick: 'Brick',
+    sheep: 'Sheep',
+    wheat: 'Wheat',
+    ore: 'Ore',
+  } as const;
+  const possibleStates = game.probableGameState.getAllPossibleGameStates();
+  const expectedColumnTotals: ResourceObjectType = {
+    tree: 0,
+    brick: 0,
+    sheep: 0,
+    wheat: 0,
+    ore: 0,
+  };
+  const formatCount = (count: number): string =>
+    Number(count.toFixed(2)).toString();
 
   let table =
     '<div style="margin-top: 15px;"><h4 style="margin: 0 0 10px 0; text-align: center;">Resource Probabilities</h4>';
+  table +=
+    '<p style="margin: 0 0 8px; text-align: center; font-size: 11px; color: #666;">Counts are guaranteed; + values are expected extra cards. Expand a player to see possible hands.</p>';
   table +=
     '<table style="width: 100%; border-collapse: collapse; margin: 10px 0;">';
 
@@ -382,6 +401,8 @@ function generateResourceProbabilityTable(): string {
       <small style="font-size: 9px; color: #666;">${cardsInPlay}/${totalPossible}</small>
     </th>`;
   });
+  table +=
+    '<th data-total-heading style="padding: 5px; border: 1px solid #e5e5e5; text-align: center; background: #fafafa; color: #888; font-size: 10px; font-weight: normal;">Total</th>';
 
   table += '</tr></thead><tbody>';
 
@@ -390,32 +411,120 @@ function generateResourceProbabilityTable(): string {
   orderedPlayers.forEach(player => {
     const probabilities =
       game.probableGameState!.getPlayerResourceProbabilities(player.name);
+    const outcomeMap = new Map<
+      string,
+      { additionalResources: ResourceObjectType; probability: number }
+    >();
 
-    table += '<tr>';
-    table += `<td style="padding: 8px; border: 1px solid #ddd; font-weight: bold; color: ${escapeHtml(player.color)};">${escapeHtml(player.name)}</td>`;
+    possibleStates.forEach(({ gameState, probability }) => {
+      const resources = gameState[player.name]?.resources;
+      if (!resources) return;
+
+      const additionalResources: ResourceObjectType = {
+        tree: resources.tree - probabilities.minimumResources.tree,
+        brick: resources.brick - probabilities.minimumResources.brick,
+        sheep: resources.sheep - probabilities.minimumResources.sheep,
+        wheat: resources.wheat - probabilities.minimumResources.wheat,
+        ore: resources.ore - probabilities.minimumResources.ore,
+      };
+      const outcomeKey = resourceNames
+        .map(resource => additionalResources[resource])
+        .join(',');
+      const existingOutcome = outcomeMap.get(outcomeKey);
+
+      if (existingOutcome) {
+        existingOutcome.probability += probability;
+      } else {
+        outcomeMap.set(outcomeKey, { additionalResources, probability });
+      }
+    });
+
+    const outcomes = Array.from(outcomeMap.values()).sort(
+      (a, b) => b.probability - a.probability
+    );
+    const expectedResourceCounts: ResourceObjectType = {
+      tree: probabilities.minimumResources.tree,
+      brick: probabilities.minimumResources.brick,
+      sheep: probabilities.minimumResources.sheep,
+      wheat: probabilities.minimumResources.wheat,
+      ore: probabilities.minimumResources.ore,
+    };
+    outcomes.forEach(outcome => {
+      resourceNames.forEach(resource => {
+        expectedResourceCounts[resource] +=
+          outcome.probability * outcome.additionalResources[resource];
+      });
+    });
+    const playerTotal = resourceNames.reduce(
+      (total, resource) => total + expectedResourceCounts[resource],
+      0
+    );
+    resourceNames.forEach(resource => {
+      expectedColumnTotals[resource] += expectedResourceCounts[resource];
+    });
+
+    table += `<tr data-player-row="${escapeHtml(player.name)}">`;
+    table += `<td style="padding: 8px; border: 1px solid #ddd; font-weight: bold; color: ${escapeHtml(player.color)};">
+      ${escapeHtml(player.name)}
+      ${
+        outcomes.length > 1
+          ? `<details data-player-outcomes="${escapeHtml(player.name)}">
+              <summary style="cursor: pointer; color: #555; font-size: 10px; font-weight: normal;">${outcomes.length} hands</summary>
+            </details>`
+          : ''
+      }
+    </td>`;
 
     resourceNames.forEach((resource, index) => {
       const resourceKey =
         resource as keyof typeof probabilities.minimumResources;
       const minCount = probabilities.minimumResources[resourceKey];
-      const additionalProb =
-        probabilities.additionalResourceProbabilities[resourceKey];
+      const expectedAdditionalCards =
+        expectedResourceCounts[resourceKey] - minCount;
+      const displayText = `${minCount}${
+        expectedAdditionalCards > 0
+          ? ` <span style="color:rgb(47, 120, 23); font-size: 10px;">+${expectedAdditionalCards.toFixed(2)}</span>`
+          : ''
+      }`;
 
-      // Format: "minimum + probability%"
-      let displayText = minCount.toString();
-      if (additionalProb > 0) {
-        displayText += ` <span style="color:rgb(47, 120, 23); font-size: 10px;">+${additionalProb.toFixed(2)}</span>`;
-      }
-
-      table += `<td style="padding: 8px; border: 1px solid #ddd; text-align: center; width: 65px;background: ${resourceColors[index]}; font-weight: bold;">
+      table += `<td data-resource-minimum="${resource}" style="padding: 8px; border: 1px solid #ddd; text-align: center; width: 65px;background: ${resourceColors[index]}; font-weight: bold;">
         ${displayText}
       </td>`;
     });
+    table += `<td data-player-resource-total style="padding: 5px; border: 1px solid #e5e5e5; text-align: center; background: #fafafa; color: #777; font-size: 11px;">${formatCount(playerTotal)}</td>`;
 
     table += '</tr>';
+
+    if (outcomes.length > 1) {
+      outcomes.forEach((outcome, outcomeIndex) => {
+        table += `<tr data-hand-outcome="${outcomeIndex}" data-player-outcome-row="${escapeHtml(player.name)}" hidden>
+          <td style="padding: 4px 8px; border: 1px solid #ddd; text-align: left; font-size: 11px;">${Number((outcome.probability * 100).toFixed(1))}%</td>
+          ${resourceNames
+            .map(
+              (resource, index) =>
+                `<td data-resource-outcome="${resource}" style="width: 65px; padding: 4px 8px; border: 1px solid #ddd; text-align: center; background: ${resourceColors[index]};">${probabilities.minimumResources[resource] + outcome.additionalResources[resource]}</td>`
+            )
+            .join('')}
+          <td data-hand-resource-total style="padding: 4px 8px; border: 1px solid #e5e5e5; text-align: center; background: #fafafa; color: #777;">${resourceNames.reduce((total, resource) => total + probabilities.minimumResources[resource] + outcome.additionalResources[resource], 0)}</td>
+        </tr>`;
+      });
+    }
   });
 
-  table += '</tbody></table></div>';
+  const totalResourcesInPlay = resourceNames.reduce(
+    (total, resource) => total + expectedColumnTotals[resource],
+    0
+  );
+  table += '</tbody><tfoot>';
+  table +=
+    '<tr data-resource-totals style="background: #fafafa; color: #777; font-size: 11px;">';
+  table +=
+    '<th style="padding: 5px 8px; border: 1px solid #e5e5e5; text-align: left; font-weight: normal;">In play</th>';
+  resourceNames.forEach(resource => {
+    table += `<td data-resource-total="${resource}" style="padding: 5px; border: 1px solid #e5e5e5; text-align: center; background: #f7f7f7;">${formatCount(expectedColumnTotals[resource])}</td>`;
+  });
+  table += `<td data-total-resources-in-play style="padding: 5px; border: 1px solid #e5e5e5; text-align: center; background: #f3f3f3;">${formatCount(totalResourcesInPlay)}</td>`;
+  table += '</tr></tfoot></table></div>';
   return table;
 }
 
@@ -730,7 +839,7 @@ function resolveTransaction(
 function generateMainContent(): string {
   return `
     ${generateResourceProbabilityTable()}
-    <div style="font-size: 12px; color: #666; text-align: center; line-height: 1.1;">Numbers shown are guaranteed resources, additional resources are shown as a probability</div>
+    <div style="font-size: 12px; color: #666; text-align: center; line-height: 1.1;">Counts are guaranteed; + values show expected extra cards. Expand a player for correlated hand outcomes.</div>
     ${generateUnknownTransactionsDisplay()}
     ${generateDevCardsDisplay()}
     <div style="font-size: 12px; color: #666; text-align: center; line-height: 1.1;">Cards in your hand are currently not counted</div>
@@ -796,6 +905,13 @@ function updateOverlayContent(overlay: HTMLDivElement): void {
       )
     ).map(details => [details.dataset.collapsibleSection!, details.open])
   );
+  const playerOutcomeOpenStates = new Map(
+    Array.from(
+      overlay.querySelectorAll<HTMLDetailsElement>(
+        'details[data-player-outcomes]'
+      )
+    ).map(details => [details.dataset.playerOutcomes!, details.open])
+  );
   const contentDisplay = isMinimized ? 'none' : 'block';
   const mainContent = isLoadingHistory
     ? generateLoadingContent()
@@ -860,6 +976,30 @@ function updateOverlayContent(overlay: HTMLDivElement): void {
         details.dataset.collapsibleSection!
       );
       if (previousState !== undefined) details.open = previousState;
+    });
+
+  overlay
+    .querySelectorAll<HTMLDetailsElement>('details[data-player-outcomes]')
+    .forEach(details => {
+      const previousState = playerOutcomeOpenStates.get(
+        details.dataset.playerOutcomes!
+      );
+      if (previousState !== undefined) details.open = previousState;
+
+      const updateOutcomeRows = (): void => {
+        overlay
+          .querySelectorAll<HTMLTableRowElement>('tr[data-player-outcome-row]')
+          .forEach(row => {
+            if (
+              row.dataset.playerOutcomeRow === details.dataset.playerOutcomes
+            ) {
+              row.hidden = !details.open;
+            }
+          });
+      };
+
+      details.addEventListener('toggle', updateOutcomeRows);
+      updateOutcomeRows();
     });
 
   // Add minimize button functionality
