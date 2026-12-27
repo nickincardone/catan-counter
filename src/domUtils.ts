@@ -1,7 +1,8 @@
-import { ResourceObjectType } from './types.js';
+import { DiscoveryCardType, ResourceObjectType } from './types.js';
 
 export const RESOURCE_STRING =
   'img[alt="grain"], img[alt="wool"], img[alt="lumber"], img[alt="brick"], img[alt="ore"], img[alt="Grain"], img[alt="Wool"], img[alt="Lumber"], img[alt="Brick"], img[alt="Ore"]';
+export const DEVELOPMENT_CARD_IMAGE_SELECTOR = 'img[class^="cardImage-"]';
 
 export function findChatContainer(): HTMLElement | null {
   // Colonist renders the chat log as a virtual scroller whose children are the
@@ -51,6 +52,56 @@ export function getPlayerCardCounts(playerNames: string[]): {
       counts[name] = count;
     }
   });
+
+  return counts;
+}
+
+export function getPlayerDevelopmentCardCounts(playerNames: string[]): {
+  [playerName: string]: number;
+} {
+  const counts: { [playerName: string]: number } = {};
+  const container = document.querySelector(
+    '[data-player-information-container]'
+  );
+  if (!container) return counts;
+
+  const blocks = container.querySelectorAll<HTMLElement>('[data-player-color]');
+  blocks.forEach(block => {
+    const text = block.textContent || '';
+    const name = playerNames
+      .filter(playerName => text.includes(playerName))
+      .sort((a, b) => b.length - a.length)[0];
+    if (!name) return;
+
+    const cardElement = block.querySelector('[data-development-card]');
+    const count = parseInt(cardElement?.textContent?.trim() ?? '', 10);
+    if (!Number.isNaN(count)) {
+      counts[name] = count;
+    }
+  });
+
+  return counts;
+}
+
+export function getDevelopmentCardCountsInHand(): DiscoveryCardType {
+  const counts: DiscoveryCardType = {
+    knights: 0,
+    victoryPoints: 0,
+    yearOfPlenties: 0,
+    roadBuilders: 0,
+    monopolies: 0,
+  };
+
+  document
+    .querySelectorAll<HTMLImageElement>(DEVELOPMENT_CARD_IMAGE_SELECTOR)
+    .forEach(image => {
+      const source = image.getAttribute('src')?.toLowerCase() ?? '';
+      if (source.includes('card_knight')) counts.knights++;
+      else if (source.includes('card_victory_point')) counts.victoryPoints++;
+      else if (source.includes('card_year_of_plenty')) counts.yearOfPlenties++;
+      else if (source.includes('card_road_building')) counts.roadBuilders++;
+      else if (source.includes('card_monopoly')) counts.monopolies++;
+    });
 
   return counts;
 }

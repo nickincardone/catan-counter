@@ -1,5 +1,7 @@
 import { game, setYouPlayer, markYouPlayerAsked } from './gameState.js';
 import { downloadCurrentGameLog } from './messageLogger.js';
+import { getDevelopmentCardCountsInHand } from './domUtils.js';
+import type { DevelopmentCardType } from './developmentCardBeliefs.js';
 import { ResourceObjectType } from './types.js';
 
 // Chrome extension API type declaration
@@ -542,41 +544,75 @@ function generateDevCardsDisplay(): string {
    */
   const getDevCardIconUrl = (icon: string): string =>
     chrome.runtime.getURL(`assets/${icon}`);
+  const yourPlayer = game.players.find(
+    player => player.name === game.youPlayerName
+  );
+  const drawRanges = game.developmentCardBeliefs.getDrawRanges(
+    yourPlayer?.name,
+    yourPlayer ? getDevelopmentCardCountsInHand() : undefined
+  );
 
   let display =
     '<details data-collapsible-section="dev-cards" open style="margin: 15px 0;">';
   display += `<summary style="margin: 0 0 10px 0; text-align: center; cursor: pointer; font-weight: bold;">Development Cards Remaining: ${game.devCards}</summary>`;
   display +=
-    '<div style="display: flex; justify-content: space-around; align-items: center; padding: 10px; background: #f8f9fa; border-radius: 6px; border: 1px solid #e9ecef;">';
+    '<div style="padding: 8px; background: #f8f9fa; border-radius: 6px; border: 1px solid #e9ecef;">';
+  display +=
+    '<table style="width: 100%; table-layout: fixed; border-collapse: collapse; text-align: center;"><thead><tr><th style="width: 58px;"></th>';
 
   devCardTypes.forEach(cardType => {
-    const remaining = game[cardType.key as keyof typeof game] as number;
+    display += `
+      <th data-development-card-name="${cardType.key}" style="padding: 2px; vertical-align: top; font-size: 8px; font-weight: normal; color: #666;">
+        <div>${cardType.name}</div>
+        <img src="${getDevCardIconUrl(cardType.icon)}"
+             style="width: 24px; height: 32px; margin-top: 3px;"
+             alt="${cardType.name}"
+             title="${cardType.name}" />
+      </th>
+    `;
+  });
+  display += '</tr></thead><tbody>';
+
+  display +=
+    '<tr><th scope="row" style="padding: 5px 2px; text-align: left; font-size: 8px; font-weight: normal; color: #666;">Remaining</th>';
+  devCardTypes.forEach(cardType => {
     const total =
       cardType.key === 'knights'
         ? 14
         : cardType.key === 'victoryPoints'
           ? 5
           : 2;
+    const range = drawRanges[cardType.key as DevelopmentCardType];
+    const countText =
+      range.minCount === range.maxCount
+        ? `${range.minCount}`
+        : `${range.minCount} - ${range.maxCount}`;
 
     display += `
-      <div style="display: flex; flex-direction: column; align-items: center; min-width: 60px;">
-        <div style="width: 32px; height: 40px; margin-bottom: 5px; display: flex; align-items: center; justify-content: center; background: white; border-radius: 4px; border: 1px solid #ddd;">
-          <img src="${getDevCardIconUrl(cardType.icon)}" 
-               style="width: 24px; height: 32px;" 
-               alt="${cardType.name}" 
-               title="${cardType.name}" />
-        </div>
-        <div style="font-size: 12px; font-weight: bold; color: #2c3e50;">
-          ${remaining}/${total}
-        </div>
-        <div style="font-size: 9px; color: #666; text-align: center; line-height: 1.1;">
-          ${cardType.name}
-        </div>
-      </div>
+      <td data-development-card-count="${cardType.key}" style="padding: 5px 2px; font-size: 9px; font-weight: bold; color: #2c3e50;">
+        ${countText}<span style="font-size: 8px; font-weight: normal; color: #888;"> of ${total}</span>
+      </td>
+    `;
+  });
+  display += '</tr><tr>';
+  display +=
+    '<th scope="row" style="padding: 5px 2px; text-align: left; font-size: 8px; font-weight: normal; color: #666;">Next draw</th>';
+
+  devCardTypes.forEach(cardType => {
+    const range = drawRanges[cardType.key as DevelopmentCardType];
+    const probabilityText =
+      range.minProbability === range.maxProbability
+        ? `${(range.minProbability * 100).toFixed(1)}%`
+        : `${(range.minProbability * 100).toFixed(1)} - ${(range.maxProbability * 100).toFixed(1)}%`;
+
+    display += `
+      <td data-development-card-probability="${cardType.key}" style="padding: 5px 2px; font-size: 8px; color: #666; white-space: nowrap;">
+        ${probabilityText}
+      </td>
     `;
   });
 
-  display += '</div></details>';
+  display += '</tr></tbody></table></div></details>';
   return display;
 }
 
@@ -841,7 +877,6 @@ function generateMainContent(): string {
     ${generateResourceProbabilityTable()}
     ${generateUnknownTransactionsDisplay()}
     ${generateDevCardsDisplay()}
-    <div style="font-size: 12px; color: #666; text-align: center; line-height: 1.1;">Cards in your hand are currently not counted</div>
     ${generateDiceChart()}
     ${generateBlockedDiceDisplay()}
   `;

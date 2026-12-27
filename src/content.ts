@@ -2,8 +2,15 @@
 // For context, this code is meant to be run as a chrome extension on colonist.io. It tracks the game state
 // for the standard game of catan. It is not meant to be run as a standalone script.
 
-import { updateGameFromChat, applyHandCountResolution } from './chatParser.js';
-import { findChatContainer } from './domUtils.js';
+import {
+  updateGameFromChat,
+  applyHandCountResolution,
+  applyDevelopmentCardHandResolution,
+} from './chatParser.js';
+import {
+  DEVELOPMENT_CARD_IMAGE_SELECTOR,
+  findChatContainer,
+} from './domUtils.js';
 import {
   showGameStateOverlay,
   setHistoryLoading,
@@ -78,6 +85,7 @@ const chatMutationCallback = (mutationsList: MutationRecord[]) => {
     // reading stale counts (and pruneByHandCounts no-ops if they don't help).
     requestAnimationFrame(() => {
       applyHandCountResolution();
+      applyDevelopmentCardHandResolution();
       updateGameStateDisplay();
     });
   }
@@ -150,6 +158,50 @@ async function loadChatHistory(chatContainer: HTMLElement): Promise<void> {
   messageBuffer.flush();
 }
 
+function observeDevelopmentCardHand(): void {
+  let refreshScheduled = false;
+  const observer = new MutationObserver(mutations => {
+    const cardDataChanged = mutations.some(mutation => {
+      if (mutation.type === 'attributes') {
+        const target =
+          mutation.target instanceof Element
+            ? mutation.target
+            : mutation.target.parentElement;
+        return (
+          target !== null &&
+          (target.matches(DEVELOPMENT_CARD_IMAGE_SELECTOR) ||
+            target.closest('[data-development-card]') !== null)
+        );
+      }
+
+      return [...mutation.addedNodes, ...mutation.removedNodes].some(node => {
+        if (!(node instanceof Element)) return false;
+        return (
+          node.matches(DEVELOPMENT_CARD_IMAGE_SELECTOR) ||
+          node.querySelector(DEVELOPMENT_CARD_IMAGE_SELECTOR) !== null ||
+          node.matches('[data-development-card]') ||
+          node.querySelector('[data-development-card]') !== null
+        );
+      });
+    });
+
+    if (cardDataChanged && !refreshScheduled) {
+      refreshScheduled = true;
+      requestAnimationFrame(() => {
+        refreshScheduled = false;
+        applyDevelopmentCardHandResolution();
+        updateGameStateDisplay();
+      });
+    }
+  });
+  observer.observe(document.body, {
+    subtree: true,
+    childList: true,
+    attributes: true,
+    attributeFilter: ['class', 'src'],
+  });
+}
+
 function tryFindChat(): void {
   const chatContainer = findChatContainer();
 
@@ -181,10 +233,12 @@ function tryFindChat(): void {
         // colonist's player panel are valid evidence against the rebuilt tree
         // (this is what resolves post-monopoly ambiguity after a refresh).
         applyHandCountResolution();
+        applyDevelopmentCardHandResolution();
       })
       .finally(() => {
         // Calculations done: drop the loader and show the rebuilt counts.
         setHistoryLoading(false);
+        observeDevelopmentCardHand();
         const observer = new MutationObserver(chatMutationCallback);
         observer.observe(chatContainer, { childList: true });
       });

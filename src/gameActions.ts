@@ -6,6 +6,7 @@ import {
 } from './gameState.js';
 import { showYouPlayerDialog } from './overlay.js';
 import { PropbableGameState } from './probableGameState.js';
+import type { DevelopmentCardType } from './developmentCardBeliefs.js';
 import {
   DiceRollsType,
   ResourceObjectType,
@@ -253,6 +254,7 @@ export function unknownSteal(
 export function buyDevCard(playerName: string | null): void {
   if (!playerName) return;
 
+  ensurePlayerExists(playerName);
   game.probableGameState.processTransaction({
     type: TransactionTypeEnum.RESOURCE_LOSS,
     playerName: playerName,
@@ -260,7 +262,27 @@ export function buyDevCard(playerName: string | null): void {
   });
 
   game.devCards--;
+  const player = game.players.find(p => p.name === playerName);
+  if (player) {
+    player.developmentCardsHeld++;
+  }
+  game.developmentCardBeliefs.recordPurchase(playerName);
   updateResources(playerName, { wheat: -1, sheep: -1, ore: -1 });
+}
+
+function removeDevelopmentCardFromHand(
+  player: (typeof game.players)[number],
+  cardType: string,
+  type: DevelopmentCardType
+): void {
+  if (player.developmentCardsHeld === 0) {
+    console.warn(
+      `Played ${cardType} for ${player.name}, but no development cards were recorded in hand`
+    );
+    return;
+  }
+  player.developmentCardsHeld--;
+  game.developmentCardBeliefs.recordPlay(player.name, type);
 }
 
 /**
@@ -295,6 +317,7 @@ export function useKnight(playerName: string | null): void {
   if (!playerName) return;
   const player = game.players.find(p => p.name === playerName);
   if (player) {
+    removeDevelopmentCardFromHand(player, 'Knight', 'knights');
     player.knights++;
     player.discoveryCards.knights++;
     game.knights--;
@@ -385,6 +408,7 @@ export function useYearOfPlenty(playerName: string | null): void {
 
   const player = game.players.find(p => p.name === playerName);
   if (player) {
+    removeDevelopmentCardFromHand(player, 'Year of Plenty', 'yearOfPlenties');
     game.yearOfPlenties--;
     player.discoveryCards.yearOfPlenties++;
   }
@@ -421,6 +445,7 @@ export function useRoadBuilding(playerName: string | null): void {
 
   const player = game.players.find(p => p.name === playerName);
   if (player) {
+    removeDevelopmentCardFromHand(player, 'Road Building', 'roadBuilders');
     game.roadBuilders--;
     player.discoveryCards.roadBuilders++;
   }
@@ -434,6 +459,7 @@ export function useMonopoly(playerName: string | null): void {
 
   const player = game.players.find(p => p.name === playerName);
   if (player) {
+    removeDevelopmentCardFromHand(player, 'Monopoly', 'monopolies');
     game.monopolies--;
     player.discoveryCards.monopolies++;
   }

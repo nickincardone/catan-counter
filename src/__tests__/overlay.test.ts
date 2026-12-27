@@ -5,6 +5,7 @@ import {
   showYouPlayerDialog,
   updateGameStateDisplay,
 } from '../overlay';
+import { applyDevelopmentCardHandResolution } from '../chatParser';
 import { ensurePlayerExists, game, resetGameState } from '../gameState';
 
 describe('overlay history loader', () => {
@@ -84,5 +85,114 @@ describe('overlay history loader', () => {
         '[data-collapsible-section="blocked-robber"]'
       )!.open
     ).toBe(false);
+  });
+
+  it('omits the development-card hand count text', () => {
+    ensurePlayerExists('Alice');
+    game.youPlayerName = 'Alice';
+    game.hasRolledFirstDice = true;
+
+    showGameStateOverlay();
+
+    const overlay = document.getElementById('catan-game-state-overlay')!;
+    expect(overlay.querySelector('[data-development-cards-held]')).toBeNull();
+    expect(overlay.textContent).not.toContain(
+      'You have 0 development cards in hand'
+    );
+    expect(overlay.textContent).not.toContain(
+      'Cards in your hand are currently not counted'
+    );
+  });
+
+  it('subtracts known cards in the current player hand from deck counts', () => {
+    ensurePlayerExists('Alice');
+    game.youPlayerName = 'Alice';
+    game.hasRolledFirstDice = true;
+    game.developmentCardBeliefs.recordPurchase('Alice');
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      '<img class="cardImage-xOi_TXOs" src="https://cdn.colonist.io/dist/assets/card_knight.a58573f2154fa93a6319.svg">'
+    );
+
+    showGameStateOverlay();
+
+    const overlay = document.getElementById('catan-game-state-overlay')!;
+    expect(
+      overlay
+        .querySelector('[data-development-card-count="knights"]')
+        ?.textContent?.trim()
+    ).toBe('13 of 14');
+  });
+
+  it('shows remaining-card and draw-probability ranges after a hidden purchase', () => {
+    ensurePlayerExists('Alice');
+    game.youPlayerName = 'Alice';
+    game.hasRolledFirstDice = true;
+    game.developmentCardBeliefs.recordPurchase('Alice');
+
+    showGameStateOverlay();
+
+    const overlay = document.getElementById('catan-game-state-overlay')!;
+    expect(
+      overlay
+        .querySelector('[data-development-card-count="knights"]')
+        ?.textContent?.trim()
+    ).toBe('13 - 14 of 14');
+    const total = overlay.querySelector<HTMLSpanElement>(
+      '[data-development-card-count="knights"] span'
+    )!;
+    expect(total.textContent?.trim()).toBe('of 14');
+    expect(total.style.color).toBe('rgb(136, 136, 136)');
+    expect(total.style.fontWeight).toBe('normal');
+    expect(
+      overlay
+        .querySelector('[data-development-card-probability="knights"]')
+        ?.textContent?.trim()
+    ).toBe('54.2 - 58.3%');
+    expect(overlay.textContent?.match(/Next draw/g)).toHaveLength(1);
+    expect(overlay.textContent).not.toContain('Draw:');
+    const knightName = overlay.querySelector(
+      '[data-development-card-name="knights"]'
+    )!;
+    const knightIcon = overlay.querySelector('img[alt="Knight"]')!;
+    expect(
+      knightName.compareDocumentPosition(knightIcon) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+  });
+
+  it('reconciles hidden hands with Colonist development-card counts', () => {
+    ensurePlayerExists('Alice');
+    ensurePlayerExists('Bob');
+    game.youPlayerName = 'Alice';
+    game.hasRolledFirstDice = true;
+    game.devCards = 22;
+    game.developmentCardBeliefs.recordPurchase('Alice');
+    game.developmentCardBeliefs.recordPurchase('Alice');
+    game.developmentCardBeliefs.recordPurchase('Alice');
+    game.developmentCardBeliefs.recordPlay('Alice', 'knights');
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      `<div data-player-information-container>
+        <div data-player-color="1"><span>Alice</span>
+          <div data-development-card><div>1</div></div></div>
+        <div data-player-color="2"><span>Bob</span>
+          <div data-development-card><div>0</div></div></div>
+      </div>
+      <img class="cardImage-xOi_TXOs" src="https://cdn.colonist.io/dist/assets/card_knight.a58573f2154fa93a6319.svg">`
+    );
+
+    applyDevelopmentCardHandResolution();
+    showGameStateOverlay();
+
+    const overlay = document.getElementById('catan-game-state-overlay')!;
+    expect(
+      game.players.find(player => player.name === 'Alice')?.developmentCardsHeld
+    ).toBe(1);
+    expect(
+      overlay
+        .querySelector('[data-development-card-count="knights"]')
+        ?.textContent?.trim()
+    ).toBe('11 - 12 of 14');
   });
 });

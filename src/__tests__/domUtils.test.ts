@@ -2,7 +2,9 @@ import { describe, it, expect, afterEach } from '@jest/globals';
 import {
   parseCounterOfferResources,
   findChatContainer,
+  getDevelopmentCardCountsInHand,
   getPlayerCardCounts,
+  getPlayerDevelopmentCardCounts,
   getCurrentPlayerFromPage,
 } from '../domUtils';
 import { createElementFromHTML } from './testUtils';
@@ -120,6 +122,17 @@ describe('dom utils', () => {
       });
     });
 
+    it('reads development-card counts per player from the player panel', () => {
+      document.body.innerHTML = PANEL;
+      expect(
+        getPlayerDevelopmentCardCounts(['Botzow', 'Mathe', 'Camilo#6469'])
+      ).toEqual({
+        Botzow: 0,
+        Mathe: 1,
+        'Camilo#6469': 3,
+      });
+    });
+
     it('only returns counts for the requested players', () => {
       document.body.innerHTML = PANEL;
       expect(getPlayerCardCounts(['Mathe'])).toEqual({ Mathe: 4 });
@@ -135,6 +148,27 @@ describe('dom utils', () => {
     it('returns an empty object when the panel is not present', () => {
       document.body.innerHTML = '<div>no panel</div>';
       expect(getPlayerCardCounts(['Mathe'])).toEqual({});
+    });
+  });
+
+  describe('getDevelopmentCardCountsInHand', () => {
+    afterEach(() => {
+      document.body.innerHTML = '';
+    });
+
+    it('counts card types from Colonist hand image sources', () => {
+      document.body.innerHTML = `
+        <img class="cardImage-xOi_TXOs" src="https://cdn.colonist.io/dist/assets/card_knight.a58573f2154fa93a6319.svg">
+        <img class="cardImage-xOi_TXOs" src="https://cdn.colonist.io/dist/assets/card_monopoly.123.svg">
+        <img class="other-image" src="https://cdn.colonist.io/dist/assets/card_knight.a58573f2154fa93a6319.svg">`;
+
+      expect(getDevelopmentCardCountsInHand()).toEqual({
+        knights: 1,
+        victoryPoints: 0,
+        yearOfPlenties: 0,
+        roadBuilders: 0,
+        monopolies: 1,
+      });
     });
   });
 });

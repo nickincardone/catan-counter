@@ -7,6 +7,7 @@ import {
 } from './types.js';
 import { getCurrentPlayerFromPage } from './domUtils.js';
 import { PropbableGameState } from './probableGameState.js';
+import { DevelopmentCardBeliefs } from './developmentCardBeliefs.js';
 
 export function getDefaultGame(): GameType {
   return {
@@ -23,6 +24,7 @@ export function getDefaultGame(): GameType {
       ore: 19,
     },
     devCards: 25,
+    developmentCardBeliefs: new DevelopmentCardBeliefs(),
     knights: 14,
     victoryPoints: 5,
     yearOfPlenties: 2,
@@ -113,36 +115,41 @@ export function resetGameState(): void {
 
 export function ensurePlayerExists(playerName: string, color?: string): void {
   const existingPlayer = game.players.find(p => p.name === playerName);
-  if (!existingPlayer) {
-    const newPlayer: PlayerType = {
-      name: playerName,
-      color: color || '#000',
-      resources: { sheep: 0, wheat: 0, brick: 0, tree: 0, ore: 0 },
-      resourceProbabilities: { sheep: 0, wheat: 0, brick: 0, tree: 0, ore: 0 },
-      settlements: 5,
-      cities: 4,
-      roads: 15,
+  if (existingPlayer) {
+    game.developmentCardBeliefs.addPlayer(playerName);
+    return;
+  }
+
+  const newPlayer: PlayerType = {
+    name: playerName,
+    color: color || '#000',
+    resources: { sheep: 0, wheat: 0, brick: 0, tree: 0, ore: 0 },
+    resourceProbabilities: { sheep: 0, wheat: 0, brick: 0, tree: 0, ore: 0 },
+    settlements: 5,
+    cities: 4,
+    roads: 15,
+    knights: 0,
+    victoryPoints: 0,
+    discoveryCards: {
       knights: 0,
       victoryPoints: 0,
-      discoveryCards: {
-        knights: 0,
-        victoryPoints: 0,
-        yearOfPlenties: 0,
-        roadBuilders: 0,
-        monopolies: 0,
-      },
-      discoveryCardProbabilities: {
-        knights: 0,
-        victoryPoints: 0,
-        yearOfPlenties: 0,
-        roadBuilders: 0,
-        monopolies: 0,
-      },
-      totalRobbers: 0,
-      totalCards: 0,
-    };
-    game.players.push(newPlayer);
-  }
+      yearOfPlenties: 0,
+      roadBuilders: 0,
+      monopolies: 0,
+    },
+    discoveryCardProbabilities: {
+      knights: 0,
+      victoryPoints: 0,
+      yearOfPlenties: 0,
+      roadBuilders: 0,
+      monopolies: 0,
+    },
+    developmentCardsHeld: 0,
+    totalRobbers: 0,
+    totalCards: 0,
+  };
+  game.players.push(newPlayer);
+  game.developmentCardBeliefs.addPlayer(playerName);
 }
 
 export function updateResources(

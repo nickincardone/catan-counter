@@ -1,4 +1,5 @@
 import { PropbableGameState } from './probableGameState';
+import type { DevelopmentCardBeliefs } from './developmentCardBeliefs';
 
 export interface ResourceObjectType {
   sheep: number;
@@ -37,6 +38,7 @@ export interface PlayerType {
   victoryPoints: number;
   discoveryCards: DiscoveryCardType;
   discoveryCardProbabilities: DiscoveryCardType;
+  developmentCardsHeld: number;
   totalRobbers: number;
   color: string;
   totalCards: number;
@@ -52,6 +54,7 @@ export interface GameType {
   chatsProcessed: number;
   gameResources: ResourceObjectType;
   devCards: number;
+  developmentCardBeliefs: DevelopmentCardBeliefs;
   knights: number;
   victoryPoints: number;
   yearOfPlenties: number;

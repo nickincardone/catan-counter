@@ -12,6 +12,7 @@ import {
   getBlockedDiceNumber,
   getBlockedResourceType,
   getPlayerCardCounts,
+  getPlayerDevelopmentCardCounts,
 } from './domUtils.js';
 import {
   bankTrade,
@@ -102,6 +103,21 @@ export function applyHandCountResolution(): void {
   const counts = getPlayerCardCounts(names);
   if (Object.keys(counts).length > 0) {
     game.probableGameState.pruneByHandCounts(counts);
+  }
+}
+
+export function applyDevelopmentCardHandResolution(): void {
+  const counts = getPlayerDevelopmentCardCounts(
+    game.players.map(player => player.name)
+  );
+  if (Object.keys(counts).length === 0) return;
+
+  game.developmentCardBeliefs.reconcileHandCounts(counts);
+  for (const [playerName, count] of Object.entries(counts)) {
+    const player = game.players.find(
+      candidate => candidate.name === playerName
+    );
+    if (player) player.developmentCardsHeld = count;
   }
 }
 
