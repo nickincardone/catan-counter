@@ -107,6 +107,46 @@ describe('overlay history loader', () => {
     ).toBe(false);
   });
 
+  it('keeps new unknown transactions inside the collapsed section on refresh', () => {
+    game.hasRolledFirstDice = true;
+    const unresolvedTransactions = [
+      {
+        id: 'unknown-1',
+        timestamp: Date.now(),
+        thief: 'Alice',
+        victim: 'Bob',
+        isResolved: false,
+      },
+    ];
+    jest
+      .spyOn(game.probableGameState, 'getUnknownTransactions')
+      .mockImplementation(() => unresolvedTransactions);
+
+    showGameStateOverlay();
+    const overlay = document.getElementById('catan-game-state-overlay')!;
+    const section = overlay.querySelector<HTMLDetailsElement>(
+      '[data-collapsible-section="unknown-transactions"]'
+    )!;
+    section.open = false;
+    unresolvedTransactions.push({
+      id: 'unknown-2',
+      timestamp: Date.now(),
+      thief: 'Carol',
+      victim: 'Alice',
+      isResolved: false,
+    });
+
+    updateGameStateDisplay();
+
+    const refreshedSection = overlay.querySelector<HTMLDetailsElement>(
+      '[data-collapsible-section="unknown-transactions"]'
+    )!;
+    const items = overlay.querySelectorAll('.unknown-transaction-item');
+    expect(refreshedSection.open).toBe(false);
+    expect(items).toHaveLength(2);
+    items.forEach(item => expect(refreshedSection.contains(item)).toBe(true));
+  });
+
   it('omits the development-card hand count text', () => {
     ensurePlayerExists('Alice');
     game.youPlayerName = 'Alice';

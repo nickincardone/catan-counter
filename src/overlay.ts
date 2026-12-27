@@ -759,10 +759,10 @@ function generateUnknownTransactionsDisplay(): string {
       }
     }
 
-    display += '</div></details>';
+    display += '</div>';
   });
 
-  display += '</div>';
+  display += '</div></details>';
   return display;
 }
 
