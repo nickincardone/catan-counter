@@ -4,11 +4,9 @@
     "target": "es6",
     "lib": ["dom", "es6"],
     "module": "es6",
-    "moduleResolution": "node",
+    "moduleResolution": "bundler",
     "strict": true,
-    "esModuleInterop": true,
     "skipLibCheck": true,
-    "allowSyntheticDefaultImports": true,
     "noEmit": true
   },
   "include": ["src"],

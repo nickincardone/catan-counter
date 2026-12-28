@@ -1,7 +1,8 @@
-import { ResourceObjectType } from './types.js';
+import { DiscoveryCardType, ResourceObjectType } from './types.js';
 
 export const RESOURCE_STRING =
   'img[alt="grain"], img[alt="wool"], img[alt="lumber"], img[alt="brick"], img[alt="ore"], img[alt="Grain"], img[alt="Wool"], img[alt="Lumber"], img[alt="Brick"], img[alt="Ore"]';
+export const DEVELOPMENT_CARD_IMAGE_SELECTOR = 'img[class^="cardImage-"]';
 
 export function findChatContainer(): HTMLElement | null {
   // Colonist renders the chat log as a virtual scroller whose children are the
@@ -32,7 +33,9 @@ export function getPlayerCardCounts(playerNames: string[]): {
   [playerName: string]: number;
 } {
   const counts: { [playerName: string]: number } = {};
-  const container = document.querySelector('[data-player-information-container]');
+  const container = document.querySelector(
+    '[data-player-information-container]'
+  );
   if (!container) return counts;
 
   const blocks = container.querySelectorAll<HTMLElement>('[data-player-color]');
@@ -53,11 +56,121 @@ export function getPlayerCardCounts(playerNames: string[]): {
   return counts;
 }
 
+export function getPlayerDevelopmentCardCounts(playerNames: string[]): {
+  [playerName: string]: number;
+} {
+  const counts: { [playerName: string]: number } = {};
+  const container = document.querySelector(
+    '[data-player-information-container]'
+  );
+  if (!container) return counts;
+
+  const blocks = container.querySelectorAll<HTMLElement>('[data-player-color]');
+  blocks.forEach(block => {
+    const text = block.textContent || '';
+    const name = playerNames
+      .filter(playerName => text.includes(playerName))
+      .sort((a, b) => b.length - a.length)[0];
+    if (!name) return;
+
+    const cardElement = block.querySelector('[data-development-card]');
+    const count = parseInt(cardElement?.textContent?.trim() ?? '', 10);
+    if (!Number.isNaN(count)) {
+      counts[name] = count;
+    }
+  });
+
+  return counts;
+}
+
+export function getDevelopmentCardCountsInHand(
+  playerName: string
+): DiscoveryCardType {
+  const inventory = document.getElementById('player-card-inventory');
+  if (inventory) {
+    return getDevelopmentCardCountsFromImages(
+      inventory.querySelectorAll<HTMLImageElement>(
+        DEVELOPMENT_CARD_IMAGE_SELECTOR
+      )
+    );
+  }
+
+  const playerBlock = Array.from(
+    document.querySelectorAll<HTMLElement>(
+      '[data-player-information-container] [data-player-color]'
+    )
+  ).find(block => (block.textContent || '').includes(playerName));
+
+  return getDevelopmentCardCountsFromImages(
+    playerBlock?.querySelectorAll<HTMLImageElement>(
+      DEVELOPMENT_CARD_IMAGE_SELECTOR
+    ) ?? []
+  );
+}
+
+function getDevelopmentCardCountsFromImages(
+  images: Iterable<HTMLImageElement>
+): DiscoveryCardType {
+  const counts: DiscoveryCardType = {
+    knights: 0,
+    victoryPoints: 0,
+    yearOfPlenties: 0,
+    roadBuilders: 0,
+    monopolies: 0,
+  };
+
+  for (const image of images) {
+    const source = [
+      image.currentSrc,
+      image.getAttribute('src'),
+      image.getAttribute('alt'),
+      image.getAttribute('title'),
+      image.getAttribute('aria-label'),
+      typeof image.className === 'string' ? image.className : '',
+    ]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_');
+    const hasToken = (token: string) =>
+      source.includes(`_${token}_`) ||
+      source.startsWith(`${token}_`) ||
+      source.endsWith(`_${token}`);
+
+    if (source.includes('knight')) counts.knights++;
+    else if (
+      source.includes('victory_point') ||
+      source.includes('victorypoint') ||
+      hasToken('vp')
+    ) {
+      counts.victoryPoints++;
+    } else if (
+      source.includes('year_of_plenty') ||
+      source.includes('yearofplenty') ||
+      hasToken('yop')
+    ) {
+      counts.yearOfPlenties++;
+    } else if (
+      source.includes('road_building') ||
+      source.includes('roadbuilding') ||
+      source.includes('road_builder') ||
+      source.includes('roadbuilder') ||
+      hasToken('rb')
+    ) {
+      counts.roadBuilders++;
+    } else if (source.includes('monopoly') || source.includes('mono')) {
+      counts.monopolies++;
+    }
+  }
+
+  return counts;
+}
+
 export function getPlayerName(element: HTMLElement): string | null {
   const playerSpan = element.querySelector(
     'span[style*="font-weight:600"], span[style*="font-weight: 600"]'
   );
-  return playerSpan ? playerSpan.textContent || null : null;
+  return playerSpan?.textContent?.trim() || null;
 }
 
 export function getPlayerColor(element: HTMLElement): string {
@@ -67,25 +180,37 @@ export function getPlayerColor(element: HTMLElement): string {
   return playerSpan ? playerSpan.style.color || '#000' : '#000';
 }
 
-/**
- * Automatically detects the current player from the web-header-username
- * This eliminates the need for user input popups
- */
-export function getCurrentPlayerFromHeader(): string | null {
-  const headerElement = document.getElementsByClassName('web-header-username')[0];
-  if (!headerElement) {
-    console.log('🔍 web-header-username element not found');
-    return null;
-  }
-
-  const currentPlayer = headerElement.textContent?.trim() || null;
-  if (currentPlayer) {
+/** Detect the current player from the page header or the bottom player row. */
+export function getCurrentPlayerFromPage(
+  playerNames: string[] = []
+): string | null {
+  const headerElement = document.getElementsByClassName(
+    'web-header-username'
+  )[0];
+  const currentPlayer = headerElement?.textContent?.trim() || null;
+  if (currentPlayer && playerNames.includes(currentPlayer)) {
     console.log(`🎯 Auto-detected current player: ${currentPlayer}`);
-  } else {
-    console.log('🔍 web-header-username element found but empty');
+    return currentPlayer;
   }
 
-  return currentPlayer;
+  const playerBlocks = document
+    .querySelector('[data-player-information-container]')
+    ?.querySelectorAll<HTMLElement>('[data-player-color]');
+  const bottomPlayerBlock = playerBlocks?.item((playerBlocks.length ?? 0) - 1);
+  const bottomPlayerText = bottomPlayerBlock?.textContent ?? '';
+  const bottomPlayer = playerNames
+    .filter(name => name && bottomPlayerText.includes(name))
+    .sort((a, b) => b.length - a.length)[0];
+
+  if (bottomPlayer) {
+    console.log(
+      `🎯 Auto-detected current player from bottom row: ${bottomPlayer}`
+    );
+    return bottomPlayer;
+  }
+
+  console.log('🔍 Could not detect the current player from the page');
+  return null;
 }
 
 export function getDiceRollTotal(element: HTMLElement): number | null {

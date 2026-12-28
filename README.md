@@ -1,6 +1,6 @@
-# Catan Counter Chrome Extension
+# Catan Counter Browser Extension
 
-A Chrome extension that automatically tracks game state for Settlers of Catan games played on [colonist.io](https://colonist.io). The extension monitors chat messages and maintains a real-time count of resources, development cards, dice rolls, and player statistics using advanced probabilistic variant tracking.
+A browser extension that automatically tracks game state for Settlers of Catan games played on [colonist.io](https://colonist.io). It monitors chat messages and maintains a real-time count of resources, development cards, dice rolls, and player statistics using probabilistic variant tracking.
 
 ## Features
 
@@ -8,6 +8,7 @@ A Chrome extension that automatically tracks game state for Settlers of Catan ga
 
 - **Player Resources**: Tracks wheat, sheep, brick, wood, and ore for all players
 - **Development Cards**: Monitors knights, victory points, year of plenty, road builders, and monopolies
+- **Hidden Development Cards**: Tracks card-type possibilities without replacement, updates them when played cards are revealed, and displays remaining-count and next-draw probability ranges
 - **Dice Rolls**: Records frequency of all dice roll results (2-12)
 - **Blocked Dice Tracking**: Monitors when robber blocks resource production by dice number and resource type
 - **Building Counts**: Tracks settlements, cities, and roads remaining for each player
@@ -16,7 +17,7 @@ A Chrome extension that automatically tracks game state for Settlers of Catan ga
 ### 📊 **Enhanced User Interface**
 
 - **Modern Overlay**: Clean, organized display with resource tables and dice roll charts
-- **Probabilistic Resource Display**: Shows guaranteed resources plus probability of additional resources
+- **Probabilistic Resource Display**: Shows guaranteed resources plus expected additional cards, with expandable correlated hand outcomes
 - **Draggable & Resizable**: Move and scale the overlay to your preference
 - **Minimize/Maximize**: Collapse to header-only for minimal screen usage
 - **Responsive Tables**: Color-coded resource tracking with remaining bank resources
@@ -85,7 +86,7 @@ Exported JSON shape:
 - **Variant Tree System**: When uncertainty exists (like unknown resource steals), creates a tree of possible game states with calculated probabilities
 - **Smart Variant Resolution**: Automatically eliminates impossible variants when players take actions that reveal information
 - **Dynamic Probability Calculations**: Real-time recalculation of resource probabilities as new information becomes available
-- **Probabilistic Resource Display**: Shows minimum guaranteed resources and probability of having additional resources (e.g., "2 +67%" means at least 2 guaranteed, 67% chance of more)
+- **Probabilistic Resource Display**: Shows minimum guaranteed resources plus the expected number of extra cards (e.g., "2 +0.67"). Expand a player to see correlated possible hands and their probabilities.
 - **Branch Elimination**: When players make offers or spend resources, impossible variants are automatically pruned
 - **Automatic Deduction**: Single-resource-type steals are instantly resolved without creating variants
 - **Unknown-Transaction Refinement**: after every message the tracker collapses the whole tree when every variant agrees on the current hands — historical steals that no longer affect anyone's cards (e.g. a card that made a round trip) retire from the Unknown Transactions list instead of lingering forever. Two additional _approximate_ refinements — culling outcome branches below 3% probability and auto-resolving steals once one outcome reaches ≥95% — are gated behind `trackerConfig.approximateRefinements` (`src/trackerConfig.ts`, off by default, so the tracker only ever states what provably follows from the chat)
@@ -93,14 +94,32 @@ Exported JSON shape:
 
 ## Installation
 
+### Install a release package
+
+Download the ZIP for your browser from the
+[GitHub Releases](../../releases) page. No Node.js or source build is needed.
+
+- **Chrome / Chromium:** Open `chrome://extensions/` and enable "Developer
+  mode". Drag the downloaded ZIP onto the extensions page to install it. Or
+  extract the ZIP, choose "Load unpacked", and select the package directory
+  containing `manifest.json`.
+- **Firefox:** Open `about:debugging#/runtime/this-firefox`, choose "Load
+  Temporary Add-on...", and select the downloaded Firefox ZIP. Temporary
+  add-ons are removed when Firefox closes.
+
+### Build manually from source
+
+Use these steps if you want to build the extension yourself or modify its
+source.
+
 ### Prerequisites
 
 - Node.js — version is pinned in [`.nvmrc`](.nvmrc) (currently Node 24). With
   [nvm](https://github.com/nvm-sh/nvm) installed, run `nvm use` in the repo root.
 - npm
-- Google Chrome (or another Chromium-based browser)
+- Chromium-based browser and/or Firefox
 
-### Setup
+### Build and load
 
 1. **Clone the repository**
 
@@ -122,20 +141,34 @@ Exported JSON shape:
    ```
 
 4. **Load in Chrome**
+
    - Open Chrome and navigate to `chrome://extensions/`
    - Enable "Developer mode" in the top right
    - Click "Load unpacked"
-   - Select the `catan-counter` folder
+   - Select the `dist/chrome` folder
+
+5. **Load in Firefox**
+   - Open Firefox and navigate to `about:debugging#/runtime/this-firefox`
+   - Click "Load Temporary Add-on..."
+   - Select `dist/firefox/manifest.json`
 
 ## Development
 
 ### Available Scripts
 
-- **`npm run build`** - Bundle TypeScript modules into single JavaScript file using Rollup
+- **`npm run build`** - Build Chrome and Firefox extension packages
+- **`npm run build:chrome`** - Build the Chrome extension
+- **`npm run build:firefox`** - Build the Firefox extension
 - **`npm run watch`** - Watch for TypeScript changes and auto-bundle
 - **`npm run format`** - Format all files with Prettier
 - **`npm run format:check`** - Check if files are properly formatted
 - **`npm run dev`** - Development mode: auto-format and bundle on file changes
+
+### Pre-commit Checks
+
+After installing dependencies, Husky runs `lint-staged` before each commit.
+It formats staged TypeScript, JavaScript, JSON, Markdown, CSS, and YAML files
+with Prettier. Any formatting changes are added to the commit automatically.
 
 #### Testing Scripts
 
@@ -144,6 +177,23 @@ Exported JSON shape:
 - **`npm run test:coverage`** - Run tests and generate coverage report
 - **`npm run test:ci`** - Run tests in CI mode (no watch, with coverage)
 - **`npm run test:update`** - Update Jest snapshots
+
+### GitHub Releases
+
+Pull requests run the tests and build both browser packages. To publish ZIP
+packages as a GitHub Release, bump the version with `npm version` from a clean
+working tree:
+
+```bash
+npm version patch # or minor / major
+git push --follow-tags
+```
+
+`npm version` updates `package.json` and `package-lock.json`, then creates a
+version commit and a `v*` Git tag (for example, `v1.1.2`). Pushing the branch
+and tag triggers the release workflow. The release includes
+`catan-counter-chrome-v1.1.2.zip` and `catan-counter-firefox-v1.1.2.zip`.
+Local builds use the version in `package.json`.
 
 ### Development Workflow
 
@@ -161,7 +211,7 @@ Exported JSON shape:
    npm test
    ```
 
-4. **Reload extension** in Chrome (click refresh icon on extension card)
+4. **Reload extension** in the browser (click refresh icon on extension card in Chrome or the reload button in Firefox)
 
 5. **Test on colonist.io** by starting or joining a game
 
@@ -230,10 +280,11 @@ The overlay features an organized, visual layout with:
 #### 📋 **Resource Tables**
 
 - **Main Resource Table**: Shows current known resource counts for each player
-- **Probability Table**: Displays minimum guaranteed resources and probability of additional resources
+- **Probability Table**: Displays minimum guaranteed resources and the expected number of extra cards; expand a player to see correlated possible hands
+- **Resource Totals**: Shows each player's expected hand total and the expected total in play for each resource
 - **Header columns** with resource emojis (🐑🌾🧱🌲⛰️) and remaining bank resources
 - **Color-coded cells** for easy resource identification
-- **Probabilistic Display**: Format like "2 +67%" (2 guaranteed, 67% chance of more)
+- **Probabilistic Display**: Format like "2 +0.67" (2 guaranteed, 0.67 expected extra cards)
 
 #### 📊 **Dice Roll Chart**
 
@@ -318,12 +369,12 @@ The codebase is organized into focused modules for better maintainability:
 - **`messageLogger.ts`** - Records raw chat messages per game, persists them to `chrome.storage.local`, and exports them as JSON
 - **`content.ts`** - Main entry point, initialization, and mutation observer setup
 
-All modules are bundled into a single `content.js` file using Rollup for optimal browser performance.
+All modules are bundled into a single `dist/content.js` file using Rollup for optimal browser performance.
 
 ### Browser Compatibility
 
-- Chrome (primary target)
-- Other Chromium-based browsers (Edge, Brave, etc.)
+- Chrome and other Chromium-based browsers (Edge, Brave, etc.)
+- Firefox
 
 ## Project Structure
 
@@ -345,9 +396,10 @@ catan-counter/
 │       ├── gameActions.test.ts          # Game action tests
 │       ├── chatParser.integration.test.ts # Chat parser integration tests
 │       └── scenarios/                   # Test HTML scenarios
-├── manifest.json               # Chrome extension manifest
+├── manifest.chrome.json        # Chrome extension manifest template
+├── manifest.firefox.json       # Firefox extension manifest template
 ├── overlay.css                # Styling for game overlay
-├── content.js                 # Bundled JavaScript output (generated)
+├── dist/                      # Gitignored bundled JavaScript output
 ├── rollup.config.js           # Rollup bundler configuration
 ├── jest.config.js             # Jest testing configuration
 ├── jest.setup.ts              # Test environment setup

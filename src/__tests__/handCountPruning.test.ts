@@ -10,7 +10,10 @@ jest.mock('../overlay', () => ({
 }));
 
 // Minimal players (the engine only reads .name and .resources).
-function player(name: string, resources: Partial<PlayerType['resources']>): PlayerType {
+function player(
+  name: string,
+  resources: Partial<PlayerType['resources']>
+): PlayerType {
   return {
     name,
     resources: { sheep: 0, wheat: 0, brick: 0, tree: 0, ore: 0, ...resources },
@@ -59,8 +62,8 @@ describe('pruneByHandCounts', () => {
     ).toHaveLength(1);
     // The contested wheat is genuinely ambiguous between Mathe and Aaren.
     expect(
-      pgs.getPlayerResourceProbabilities('Mathe').additionalResourceProbabilities
-        .wheat
+      pgs.getPlayerResourceProbabilities('Mathe')
+        .additionalResourceProbabilities.wheat
     ).toBeGreaterThan(0);
   });
 
@@ -127,8 +130,12 @@ describe('applyHandCountResolution (scrape panel + prune)', () => {
         <div data-player-color="1"><div>Camilo</div>
           <div data-resource-card><div>1</div></div></div>
       </div>`;
+    const debugSpy = jest.spyOn(console, 'debug').mockImplementation(() => {});
 
     applyHandCountResolution();
+
+    expect(debugSpy).not.toHaveBeenCalled();
+    debugSpy.mockRestore();
 
     expect(
       game.probableGameState.getUnknownTransactions().filter(t => !t.isResolved)
@@ -137,5 +144,103 @@ describe('applyHandCountResolution (scrape panel + prune)', () => {
       game.probableGameState.getPlayerResourceProbabilities('Aaren')
         .minimumResources.wheat
     ).toBe(1);
+  });
+
+  it('debugs when the tracked and actual hand counts disagree', () => {
+    ensurePlayerExists('Aaren');
+    game.probableGameState = new PropbableGameState(game.players);
+    document.body.innerHTML = `
+      <div data-player-information-container="true">
+        <div data-player-color="3"><div>Aaren</div>
+          <div data-resource-card><div>2</div></div></div>
+      </div>`;
+    const debugSpy = jest.spyOn(console, 'debug').mockImplementation(() => {});
+
+    applyHandCountResolution();
+
+    expect(debugSpy).toHaveBeenCalledWith(
+      '[Catan Counter] No tracked resource state matches the hand count',
+      expect.objectContaining({
+        playerName: 'Aaren',
+        displayedSummaryTotal: 0,
+        displayedCardEstimate: 0,
+        actualCards: 2,
+        possibleTrackedTotals: [0],
+        actualCountMatchesPossibleState: false,
+        summaryDiffersFromActual: true,
+      })
+    );
+    debugSpy.mockRestore();
+  });
+
+  it('does not debug before a tracked state exists during setup', () => {
+    ensurePlayerExists('Aaren');
+    game.probableGameState = new PropbableGameState(game.players);
+    jest
+      .spyOn(game.probableGameState, 'getAllPossibleGameStates')
+      .mockReturnValue([]);
+    document.body.innerHTML = `
+      <div data-player-information-container="true">
+        <div data-player-color="3"><div>Aaren</div>
+          <div data-resource-card><div>0</div></div></div>
+      </div>`;
+    const debugSpy = jest.spyOn(console, 'debug').mockImplementation(() => {});
+
+    applyHandCountResolution();
+
+    expect(debugSpy).not.toHaveBeenCalled();
+    debugSpy.mockRestore();
+  });
+
+  it('does not debug when a tracked state matches despite a fractional summary', () => {
+    ensurePlayerExists('Aaren');
+    game.probableGameState = new PropbableGameState(game.players);
+    jest
+      .spyOn(game.probableGameState, 'getPlayerResourceProbabilities')
+      .mockReturnValue({
+        minimumResources: {
+          tree: 0,
+          brick: 0,
+          sheep: 0,
+          wheat: 1,
+          ore: 0,
+        },
+        additionalResourceProbabilities: {
+          tree: 0,
+          brick: 0.83,
+          sheep: 0.93,
+          wheat: 0.8,
+          ore: 0.83,
+        },
+      });
+    jest
+      .spyOn(game.probableGameState, 'getAllPossibleGameStates')
+      .mockReturnValue([
+        {
+          gameState: {
+            Aaren: {
+              resources: {
+                tree: 0,
+                brick: 1,
+                sheep: 1,
+                wheat: 2,
+                ore: 1,
+              },
+            },
+          },
+          probability: 1,
+        },
+      ]);
+    document.body.innerHTML = `
+      <div data-player-information-container="true">
+        <div data-player-color="3"><div>Aaren</div>
+          <div data-resource-card><div>5</div></div></div>
+      </div>`;
+    const debugSpy = jest.spyOn(console, 'debug').mockImplementation(() => {});
+
+    applyHandCountResolution();
+
+    expect(debugSpy).not.toHaveBeenCalled();
+    debugSpy.mockRestore();
   });
 });

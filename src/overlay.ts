@@ -1,5 +1,6 @@
 import { game, setYouPlayer, markYouPlayerAsked } from './gameState.js';
 import { downloadCurrentGameLog } from './messageLogger.js';
+import type { DevelopmentCardType } from './developmentCardBeliefs.js';
 import { ResourceObjectType } from './types.js';
 
 // Chrome extension API type declaration
@@ -74,6 +75,20 @@ const STYLES = {
     opacity: 0.8;
   `,
 };
+
+function escapeHtml(value: string): string {
+  return value.replace(
+    /[&<>"']/g,
+    character =>
+      ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;',
+      })[character]!
+  );
+}
 
 /**
  * Format resource name with proper capitalization
@@ -345,9 +360,28 @@ function generateResourceProbabilityTable(): string {
     '#f4bb2522',
     '#9fa4a122',
   ];
+  const resourceLabels = {
+    tree: 'Wood',
+    brick: 'Brick',
+    sheep: 'Sheep',
+    wheat: 'Wheat',
+    ore: 'Ore',
+  } as const;
+  const possibleStates = game.probableGameState.getAllPossibleGameStates();
+  const expectedColumnTotals: ResourceObjectType = {
+    tree: 0,
+    brick: 0,
+    sheep: 0,
+    wheat: 0,
+    ore: 0,
+  };
+  const formatCount = (count: number): string =>
+    Number(count.toFixed(2)).toString();
 
   let table =
     '<div style="margin-top: 15px;"><h4 style="margin: 0 0 10px 0; text-align: center;">Resource Probabilities</h4>';
+  table +=
+    '<p style="margin: 0 0 8px; text-align: center; font-size: 11px; color: #666;">Counts are guaranteed; + values are expected extra cards. Expand a player to see possible hands.</p>';
   table +=
     '<table style="width: 100%; border-collapse: collapse; margin: 10px 0;">';
 
@@ -368,6 +402,8 @@ function generateResourceProbabilityTable(): string {
       <small style="font-size: 9px; color: #666;">${cardsInPlay}/${totalPossible}</small>
     </th>`;
   });
+  table +=
+    '<th data-total-heading style="padding: 5px; border: 1px solid #e5e5e5; text-align: center; background: #fafafa; color: #888; font-size: 10px; font-weight: normal;">Total</th>';
 
   table += '</tr></thead><tbody>';
 
@@ -376,32 +412,120 @@ function generateResourceProbabilityTable(): string {
   orderedPlayers.forEach(player => {
     const probabilities =
       game.probableGameState!.getPlayerResourceProbabilities(player.name);
+    const outcomeMap = new Map<
+      string,
+      { additionalResources: ResourceObjectType; probability: number }
+    >();
 
-    table += '<tr>';
-    table += `<td style="padding: 8px; border: 1px solid #ddd; font-weight: bold; color: ${player.color};">${player.name}</td>`;
+    possibleStates.forEach(({ gameState, probability }) => {
+      const resources = gameState[player.name]?.resources;
+      if (!resources) return;
+
+      const additionalResources: ResourceObjectType = {
+        tree: resources.tree - probabilities.minimumResources.tree,
+        brick: resources.brick - probabilities.minimumResources.brick,
+        sheep: resources.sheep - probabilities.minimumResources.sheep,
+        wheat: resources.wheat - probabilities.minimumResources.wheat,
+        ore: resources.ore - probabilities.minimumResources.ore,
+      };
+      const outcomeKey = resourceNames
+        .map(resource => additionalResources[resource])
+        .join(',');
+      const existingOutcome = outcomeMap.get(outcomeKey);
+
+      if (existingOutcome) {
+        existingOutcome.probability += probability;
+      } else {
+        outcomeMap.set(outcomeKey, { additionalResources, probability });
+      }
+    });
+
+    const outcomes = Array.from(outcomeMap.values()).sort(
+      (a, b) => b.probability - a.probability
+    );
+    const expectedResourceCounts: ResourceObjectType = {
+      tree: probabilities.minimumResources.tree,
+      brick: probabilities.minimumResources.brick,
+      sheep: probabilities.minimumResources.sheep,
+      wheat: probabilities.minimumResources.wheat,
+      ore: probabilities.minimumResources.ore,
+    };
+    outcomes.forEach(outcome => {
+      resourceNames.forEach(resource => {
+        expectedResourceCounts[resource] +=
+          outcome.probability * outcome.additionalResources[resource];
+      });
+    });
+    const playerTotal = resourceNames.reduce(
+      (total, resource) => total + expectedResourceCounts[resource],
+      0
+    );
+    resourceNames.forEach(resource => {
+      expectedColumnTotals[resource] += expectedResourceCounts[resource];
+    });
+
+    table += `<tr data-player-row="${escapeHtml(player.name)}">`;
+    table += `<td style="padding: 8px; border: 1px solid #ddd; font-weight: bold; color: ${escapeHtml(player.color)};">
+      ${escapeHtml(player.name)}
+      ${
+        outcomes.length > 1
+          ? `<details data-player-outcomes="${escapeHtml(player.name)}">
+              <summary style="cursor: pointer; color: #555; font-size: 10px; font-weight: normal;">${outcomes.length} hands</summary>
+            </details>`
+          : ''
+      }
+    </td>`;
 
     resourceNames.forEach((resource, index) => {
       const resourceKey =
         resource as keyof typeof probabilities.minimumResources;
       const minCount = probabilities.minimumResources[resourceKey];
-      const additionalProb =
-        probabilities.additionalResourceProbabilities[resourceKey];
+      const expectedAdditionalCards =
+        expectedResourceCounts[resourceKey] - minCount;
+      const displayText = `${minCount}${
+        expectedAdditionalCards > 0
+          ? ` <span style="color:rgb(47, 120, 23); font-size: 10px;">+${expectedAdditionalCards.toFixed(2)}</span>`
+          : ''
+      }`;
 
-      // Format: "minimum + probability%"
-      let displayText = minCount.toString();
-      if (additionalProb > 0) {
-        displayText += ` <span style="color:rgb(47, 120, 23); font-size: 10px;">+${additionalProb.toFixed(2)}</span>`;
-      }
-
-      table += `<td style="padding: 8px; border: 1px solid #ddd; text-align: center; width: 65px;background: ${resourceColors[index]}; font-weight: bold;">
+      table += `<td data-resource-minimum="${resource}" style="padding: 8px; border: 1px solid #ddd; text-align: center; width: 65px;background: ${resourceColors[index]}; font-weight: bold;">
         ${displayText}
       </td>`;
     });
+    table += `<td data-player-resource-total style="padding: 5px; border: 1px solid #e5e5e5; text-align: center; background: #fafafa; color: #777; font-size: 11px;">${formatCount(playerTotal)}</td>`;
 
     table += '</tr>';
+
+    if (outcomes.length > 1) {
+      outcomes.forEach((outcome, outcomeIndex) => {
+        table += `<tr data-hand-outcome="${outcomeIndex}" data-player-outcome-row="${escapeHtml(player.name)}" hidden>
+          <td style="padding: 4px 8px; border: 1px solid #ddd; text-align: left; font-size: 11px;">${Number((outcome.probability * 100).toFixed(1))}%</td>
+          ${resourceNames
+            .map(
+              (resource, index) =>
+                `<td data-resource-outcome="${resource}" style="width: 65px; padding: 4px 8px; border: 1px solid #ddd; text-align: center; background: ${resourceColors[index]};">${probabilities.minimumResources[resource] + outcome.additionalResources[resource]}</td>`
+            )
+            .join('')}
+          <td data-hand-resource-total style="padding: 4px 8px; border: 1px solid #e5e5e5; text-align: center; background: #fafafa; color: #777;">${resourceNames.reduce((total, resource) => total + probabilities.minimumResources[resource] + outcome.additionalResources[resource], 0)}</td>
+        </tr>`;
+      });
+    }
   });
 
-  table += '</tbody></table></div>';
+  const totalResourcesInPlay = resourceNames.reduce(
+    (total, resource) => total + expectedColumnTotals[resource],
+    0
+  );
+  table += '</tbody><tfoot>';
+  table +=
+    '<tr data-resource-totals style="background: #fafafa; color: #777; font-size: 11px;">';
+  table +=
+    '<th style="padding: 5px 8px; border: 1px solid #e5e5e5; text-align: left; font-weight: normal;">In play</th>';
+  resourceNames.forEach(resource => {
+    table += `<td data-resource-total="${resource}" style="padding: 5px; border: 1px solid #e5e5e5; text-align: center; background: #f7f7f7;">${formatCount(expectedColumnTotals[resource])}</td>`;
+  });
+  table += `<td data-total-resources-in-play style="padding: 5px; border: 1px solid #e5e5e5; text-align: center; background: #f3f3f3;">${formatCount(totalResourcesInPlay)}</td>`;
+  table += '</tr></tfoot></table></div>';
   return table;
 }
 
@@ -419,40 +543,69 @@ function generateDevCardsDisplay(): string {
    */
   const getDevCardIconUrl = (icon: string): string =>
     chrome.runtime.getURL(`assets/${icon}`);
+  const drawRanges = game.developmentCardBeliefs.getDrawRanges();
 
-  let display = '<div style="margin: 15px 0;">';
-  display += `<h4 style="margin: 0 0 10px 0; text-align: center;">Development Cards Remaining: ${game.devCards}</h4>`;
+  let display =
+    '<details data-collapsible-section="dev-cards" open style="margin: 4px 0 15px;">';
+  display += `<summary style="margin: 0 0 10px 0; text-align: center; cursor: pointer; font-weight: bold;">Development Cards Remaining: ${game.devCards}</summary>`;
   display +=
-    '<div style="display: flex; justify-content: space-around; align-items: center; padding: 10px; background: #f8f9fa; border-radius: 6px; border: 1px solid #e9ecef;">';
+    '<div style="padding: 8px; background: #f8f9fa; border-radius: 6px; border: 1px solid #e9ecef;">';
+  display +=
+    '<table style="width: 100%; table-layout: fixed; border-collapse: collapse; text-align: center;"><thead><tr><th style="width: 58px;"></th>';
 
   devCardTypes.forEach(cardType => {
-    const remaining = game[cardType.key as keyof typeof game] as number;
+    display += `
+      <th data-development-card-name="${cardType.key}" style="padding: 2px; vertical-align: top; font-size: 8px; font-weight: normal; color: #666;">
+        <div>${cardType.name}</div>
+        <img src="${getDevCardIconUrl(cardType.icon)}"
+             style="width: 24px; height: 32px; margin-top: 3px;"
+             alt="${cardType.name}"
+             title="${cardType.name}" />
+      </th>
+    `;
+  });
+  display += '</tr></thead><tbody>';
+
+  display +=
+    '<tr><th scope="row" style="padding: 5px 2px; text-align: left; font-size: 8px; font-weight: normal; color: #666;">Remaining</th>';
+  devCardTypes.forEach(cardType => {
     const total =
       cardType.key === 'knights'
         ? 14
         : cardType.key === 'victoryPoints'
           ? 5
           : 2;
+    const range = drawRanges[cardType.key as DevelopmentCardType];
+    const countText =
+      range.minCount === range.maxCount
+        ? `${range.minCount}`
+        : `${range.minCount} - ${range.maxCount}`;
 
     display += `
-      <div style="display: flex; flex-direction: column; align-items: center; min-width: 60px;">
-        <div style="width: 32px; height: 40px; margin-bottom: 5px; display: flex; align-items: center; justify-content: center; background: white; border-radius: 4px; border: 1px solid #ddd;">
-          <img src="${getDevCardIconUrl(cardType.icon)}" 
-               style="width: 24px; height: 32px;" 
-               alt="${cardType.name}" 
-               title="${cardType.name}" />
-        </div>
-        <div style="font-size: 12px; font-weight: bold; color: #2c3e50;">
-          ${remaining}/${total}
-        </div>
-        <div style="font-size: 9px; color: #666; text-align: center; line-height: 1.1;">
-          ${cardType.name}
-        </div>
-      </div>
+      <td data-development-card-count="${cardType.key}" style="padding: 5px 2px; font-size: 9px; font-weight: bold; color: #2c3e50;">
+        ${countText}<span style="font-size: 8px; font-weight: normal; color: #888;"> of ${total}</span>
+      </td>
+    `;
+  });
+  display += '</tr><tr>';
+  display +=
+    '<th scope="row" style="padding: 5px 2px; text-align: left; font-size: 8px; font-weight: normal; color: #666;">Next draw</th>';
+
+  devCardTypes.forEach(cardType => {
+    const range = drawRanges[cardType.key as DevelopmentCardType];
+    const probabilityText =
+      range.minProbability === range.maxProbability
+        ? `${(range.minProbability * 100).toFixed(1)}%`
+        : `${(range.minProbability * 100).toFixed(1)} - ${(range.maxProbability * 100).toFixed(1)}%`;
+
+    display += `
+      <td data-development-card-probability="${cardType.key}" style="padding: 5px 2px; font-size: 8px; color: #666; white-space: nowrap;">
+        ${probabilityText}
+      </td>
     `;
   });
 
-  display += '</div></div>';
+  display += '</tr></tbody></table></div></details>';
   return display;
 }
 
@@ -461,7 +614,7 @@ function generateDiceChart(): string {
   const chartHeight = 120;
 
   let chart =
-    '<div style="margin: 15px 0;"><h4 style="margin: 0 0 10px 0; text-align: center;">Dice Roll Frequency</h4>';
+    '<details data-collapsible-section="dice-frequency" open style="margin: 15px 0;"><summary style="margin: 0 0 10px 0; text-align: center; cursor: pointer; font-weight: bold;">Dice Roll Frequency</summary>';
   chart +=
     '<div style="display: flex; align-items: end; justify-content: space-between; height: ' +
     chartHeight +
@@ -492,24 +645,11 @@ function generateDiceChart(): string {
     `;
   }
 
-  chart += '</div></div>';
+  chart += '</div></details>';
   return chart;
 }
 
 function generateBlockedDiceDisplay(): string {
-  // Check if there are any blocked dice rolls
-  const hasBlockedRolls = Object.keys(game.blockedDiceRolls).length > 0;
-
-  if (!hasBlockedRolls) {
-    return '';
-  }
-
-  let display =
-    '<div style="margin: 15px 0;"><h4 style="margin: 0 0 10px 0; text-align: center;">🔒 Blocked by Robber</h4>';
-  display +=
-    '<div style="background: #f8f9fa; padding: 10px; border-radius: 6px; font-size: 12px; line-height: 1.4;">';
-
-  // Collect all blocked entries
   const blockedEntries: Array<{
     number: number;
     resource: string;
@@ -528,7 +668,8 @@ function generateBlockedDiceDisplay(): string {
     });
   });
 
-  // Sort by dice number, then by resource
+  if (blockedEntries.length === 0) return '';
+
   blockedEntries.sort((a, b) => {
     if (a.number !== b.number) {
       return a.number - b.number;
@@ -536,13 +677,62 @@ function generateBlockedDiceDisplay(): string {
     return a.resource.localeCompare(b.resource);
   });
 
-  // Generate the display text
-  const blockedTexts = blockedEntries.map(
-    entry => `${entry.number} ${entry.resource}: ${entry.count}`
+  const totalBlocked = blockedEntries.reduce(
+    (total, entry) => total + entry.count,
+    0
   );
+  const blockedByNumber = new Map<number, typeof blockedEntries>();
+  blockedEntries.forEach(entry => {
+    const entries = blockedByNumber.get(entry.number) ?? [];
+    entries.push(entry);
+    blockedByNumber.set(entry.number, entries);
+  });
 
-  display += blockedTexts.join('<br>');
-  display += '</div></div>';
+  let display = `
+    <details data-collapsible-section="blocked-robber" open
+      style="margin: 15px 0; overflow: hidden; border: 1px solid #ead2c4; border-radius: 8px; background: #fffaf7;">
+      <summary style="display: flex; align-items: center; gap: 8px; padding: 10px 12px; cursor: pointer; color: #7f3024; background: linear-gradient(110deg, #fff4e8, #fff1f2); font-weight: bold;">
+        <span aria-hidden="true" style="font-size: 15px;">🔒</span>
+        <span style="flex: 1;">Blocked by Robber</span>
+        <span style="padding: 3px 8px; border-radius: 12px; color: #8f3124; background: #ffe3d5; font-size: 10px; font-weight: bold;">
+          ${totalBlocked} blocked
+        </span>
+      </summary>
+      <div style="padding: 5px 12px 9px; color: #54443d; background: #fffaf7; font-size: 12px; line-height: 1.4;">
+        <div style="padding: 3px 0 7px; color: #8a746b; font-size: 10px;">
+          Blocked production, grouped by dice roll
+        </div>`;
+
+  Array.from(blockedByNumber.entries()).forEach(([number, entries], index) => {
+    display += `
+      <div data-blocked-dice-roll="${number}" style="display: flex; align-items: center; gap: 10px; padding: 8px 0; ${index < blockedByNumber.size - 1 ? 'border-bottom: 1px solid #f0e2da;' : ''}">
+        <div style="display: flex; flex: 0 0 38px; flex-direction: column; align-items: center; justify-content: center; width: 38px; height: 38px; border: 1px solid #f0cbb9; border-radius: 8px; color: #8f3124; background: #fff1e9;">
+          <strong style="font-size: 15px; line-height: 17px;">${number}</strong>
+          <span style="font-size: 7px; letter-spacing: 0.6px;">ROLL</span>
+        </div>
+        <div style="display: flex; flex: 1; flex-wrap: wrap; gap: 6px;">
+          ${entries
+            .map(entry => {
+              const hasIcon = Object.prototype.hasOwnProperty.call(
+                RESOURCE_ICONS,
+                entry.resource
+              );
+              const icon = hasIcon
+                ? `<img src="${getResourceIconUrl(entry.resource as keyof typeof RESOURCE_ICONS)}" alt="" style="width: 18px; height: 18px; object-fit: contain;">`
+                : '';
+              return `
+                <div data-blocked-resource="${escapeHtml(entry.resource)}" style="display: inline-flex; align-items: center; gap: 5px; min-height: 28px; padding: 4px 7px; border: 1px solid #f0e2da; border-radius: 6px; background: #fff;">
+                  ${icon}
+                  <span>${escapeHtml(formatResourceName(entry.resource))}</span>
+                  <strong style="margin-left: 2px; color: #8f3124;">×${entry.count}</strong>
+                </div>`;
+            })
+            .join('')}
+        </div>
+      </div>`;
+  });
+
+  display += '</div></details>';
 
   return display;
 }
@@ -557,9 +747,10 @@ function generateUnknownTransactionsDisplay(): string {
   }
 
   let display =
-    '<div style="margin: 15px 0; padding: 10px; background: #fff3cd; border: 1px solid #ffeaa7; border-radius: 6px;">';
+    '<details data-collapsible-section="unknown-transactions" open style="margin: 15px 0 4px; padding: 10px; background: #fff3cd; border: 1px solid #ffeaa7; border-radius: 6px;">';
   display +=
-    '<h4 style="margin: 0 0 10px 0; color: #856404;">🔍 Unknown Transactions</h4>';
+    '<summary style="margin: 0; color: #856404; cursor: pointer; font-weight: bold;">🔍 Unknown Transactions</summary>';
+  display += '<div style="padding-top: 10px;">';
 
   unresolvedTransactions.forEach(transaction => {
     const timestamp = new Date(transaction.timestamp).toLocaleTimeString();
@@ -601,7 +792,7 @@ function generateUnknownTransactionsDisplay(): string {
     display += '</div>';
   });
 
-  display += '</div>';
+  display += '</div></details>';
   return display;
 }
 
@@ -715,10 +906,8 @@ function resolveTransaction(
 function generateMainContent(): string {
   return `
     ${generateResourceProbabilityTable()}
-    <div style="font-size: 12px; color: #666; text-align: center; line-height: 1.1;">Numbers shown are guaranteed resources, additional resources are shown as a probability</div>
     ${generateUnknownTransactionsDisplay()}
     ${generateDevCardsDisplay()}
-    <div style="font-size: 12px; color: #666; text-align: center; line-height: 1.1;">Cards in your hand are currently not counted</div>
     ${generateDiceChart()}
     ${generateBlockedDiceDisplay()}
   `;
@@ -774,6 +963,20 @@ function generateWaitingContent(): string {
 }
 
 function updateOverlayContent(overlay: HTMLDivElement): void {
+  const sectionOpenStates = new Map(
+    Array.from(
+      overlay.querySelectorAll<HTMLDetailsElement>(
+        'details[data-collapsible-section]'
+      )
+    ).map(details => [details.dataset.collapsibleSection!, details.open])
+  );
+  const playerOutcomeOpenStates = new Map(
+    Array.from(
+      overlay.querySelectorAll<HTMLDetailsElement>(
+        'details[data-player-outcomes]'
+      )
+    ).map(details => [details.dataset.playerOutcomes!, details.open])
+  );
   const contentDisplay = isMinimized ? 'none' : 'block';
   const mainContent = isLoadingHistory
     ? generateLoadingContent()
@@ -831,6 +1034,39 @@ function updateOverlayContent(overlay: HTMLDivElement): void {
     </div>
   `;
 
+  overlay
+    .querySelectorAll<HTMLDetailsElement>('details[data-collapsible-section]')
+    .forEach(details => {
+      const previousState = sectionOpenStates.get(
+        details.dataset.collapsibleSection!
+      );
+      if (previousState !== undefined) details.open = previousState;
+    });
+
+  overlay
+    .querySelectorAll<HTMLDetailsElement>('details[data-player-outcomes]')
+    .forEach(details => {
+      const previousState = playerOutcomeOpenStates.get(
+        details.dataset.playerOutcomes!
+      );
+      if (previousState !== undefined) details.open = previousState;
+
+      const updateOutcomeRows = (): void => {
+        overlay
+          .querySelectorAll<HTMLTableRowElement>('tr[data-player-outcome-row]')
+          .forEach(row => {
+            if (
+              row.dataset.playerOutcomeRow === details.dataset.playerOutcomes
+            ) {
+              row.hidden = !details.open;
+            }
+          });
+      };
+
+      details.addEventListener('toggle', updateOutcomeRows);
+      updateOutcomeRows();
+    });
+
   // Add minimize button functionality
   const minimizeBtn = overlay.querySelector(
     '#minimize-btn'
@@ -875,7 +1111,7 @@ function toggleMinimize(): void {
 }
 
 export function showGameStateOverlay(): void {
-  if (!gameStateOverlay) {
+  if (!gameStateOverlay || !document.body.contains(gameStateOverlay)) {
     gameStateOverlay = createGameStateOverlay();
     document.body.appendChild(gameStateOverlay);
   } else {
@@ -952,31 +1188,35 @@ export function showYouPlayerDialog(): void {
     <p style="margin: 0 0 20px 0; color: #555;">
       Which player are you? This helps the extension track when resources are stolen "from you".
     </p>
-    <div id="player-buttons" style="display: flex; flex-direction: column; gap: 10px;">
-      ${game.players
-        .map(
-          player => `
-        <button 
-          data-player="${player.name}" 
-          style="
-            padding: 12px; 
-            border: 2px solid #3498db; 
-            background: #ecf0f1; 
-            border-radius: 6px; 
-            cursor: pointer; 
-            font-weight: bold;
-            transition: all 0.2s;
-          "
-          onmouseover="this.style.background='#3498db'; this.style.color='white';"
-          onmouseout="this.style.background='#ecf0f1'; this.style.color='black';"
-        >
-          ${player.name}
-        </button>
-      `
-        )
-        .join('')}
-    </div>
+    <div id="player-buttons" style="display: flex; flex-direction: column; gap: 10px;"></div>
   `;
+
+  const playerButtons = dialog.querySelector('#player-buttons');
+  if (playerButtons) {
+    game.players.forEach(player => {
+      const button = document.createElement('button');
+      button.dataset.player = player.name;
+      button.style.cssText = `
+        padding: 12px;
+        border: 2px solid #3498db;
+        background: #ecf0f1;
+        border-radius: 6px;
+        cursor: pointer;
+        font-weight: bold;
+        transition: all 0.2s;
+      `;
+      button.textContent = player.name;
+      button.addEventListener('mouseover', () => {
+        button.style.background = '#3498db';
+        button.style.color = 'white';
+      });
+      button.addEventListener('mouseout', () => {
+        button.style.background = '#ecf0f1';
+        button.style.color = 'black';
+      });
+      playerButtons.appendChild(button);
+    });
+  }
 
   backdrop.appendChild(dialog);
   document.body.appendChild(backdrop);

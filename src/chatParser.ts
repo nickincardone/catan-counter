@@ -11,7 +11,9 @@ import {
   parseTradeResources,
   getBlockedDiceNumber,
   getBlockedResourceType,
+  getDevelopmentCardCountsInHand,
   getPlayerCardCounts,
+  getPlayerDevelopmentCardCounts,
 } from './domUtils.js';
 import {
   bankTrade,
@@ -61,6 +63,51 @@ function ignoreElement(element: HTMLElement, messageText: string): boolean {
   );
 }
 
+function normalizeCardLabel(value: string): string {
+  return value.toLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function hasDevelopmentCardName(
+  element: HTMLElement,
+  messageText: string,
+  cardName: string
+): boolean {
+  const normalizedName = normalizeCardLabel(cardName);
+  const assetAliases: Record<string, string[]> = {
+    Knight: ['knight'],
+    'Year of Plenty': ['year of plenty', 'yearofplenty', 'yop'],
+    'Road Building': ['road building', 'roadbuilding', 'road builder', 'rb'],
+    Monopoly: ['monopoly', 'mono'],
+  };
+  const aliases = assetAliases[cardName] ?? [normalizedName];
+  return (
+    normalizeCardLabel(messageText).includes(normalizedName) ||
+    Array.from(element.querySelectorAll<HTMLImageElement>('img')).some(
+      image => {
+        const imageLabels = [
+          image.alt,
+          image.getAttribute('src') ?? '',
+          image.getAttribute('title') ?? '',
+          image.getAttribute('aria-label') ?? '',
+        ].map(normalizeCardLabel);
+        return imageLabels.some(label =>
+          aliases.some(alias =>
+            alias === 'rb'
+              ? /(?:^|\s)rb(?:$|[\s.])/.test(label)
+              : label.includes(alias)
+          )
+        );
+      }
+    )
+  );
+}
+
+function hasDevelopmentCardPurchaseImage(element: HTMLElement): boolean {
+  return Array.from(
+    element.querySelectorAll<HTMLImageElement>('img[alt]')
+  ).some(image => normalizeCardLabel(image.alt).includes('development card'));
+}
+
 /**
  * Checks if an element represents a duplicate chat message
  * This can be solved in a greedy fashion by checking the chat number (data-index attribute) against the last processed chat number in game state
@@ -102,6 +149,77 @@ export function applyHandCountResolution(): void {
   const counts = getPlayerCardCounts(names);
   if (Object.keys(counts).length > 0) {
     game.probableGameState.pruneByHandCounts(counts);
+    debugHandCountMismatches(counts);
+  }
+}
+
+/**
+ * Log players whose panel hand count matches none of the tracked states, which
+ * usually means a chat message was missed or misread.
+ */
+function debugHandCountMismatches(counts: {
+  [playerName: string]: number;
+}): void {
+  const states = game.probableGameState.getAllPossibleGameStates();
+  const sum = (resources: ResourceObjectType): number =>
+    Object.values(resources).reduce((total, count) => total + count, 0);
+
+  for (const [playerName, actualCards] of Object.entries(counts)) {
+    const tracked = states.flatMap(({ gameState, probability }) => {
+      const resources = gameState[playerName]?.resources;
+      return resources ? [{ total: sum(resources), probability }] : [];
+    });
+    // Nothing tracked yet (e.g. during setup), so there is nothing to compare.
+    if (tracked.length === 0) continue;
+    if (tracked.some(({ total }) => total === actualCards)) continue;
+
+    const { minimumResources, additionalResourceProbabilities } =
+      game.probableGameState.getPlayerResourceProbabilities(playerName);
+    // Expected hand size, as shown in the overlay's Total column.
+    const displayedSummaryTotal = tracked.reduce(
+      (expected, { total, probability }) => expected + total * probability,
+      0
+    );
+
+    console.debug(
+      '[Catan Counter] No tracked resource state matches the hand count',
+      {
+        playerName,
+        displayedSummaryTotal,
+        displayedCardEstimate:
+          sum(minimumResources) + sum(additionalResourceProbabilities),
+        actualCards,
+        possibleTrackedTotals: [...new Set(tracked.map(({ total }) => total))],
+        actualCountMatchesPossibleState: false,
+        summaryDiffersFromActual:
+          Math.abs(displayedSummaryTotal - actualCards) > 1e-9,
+      }
+    );
+  }
+}
+
+export function applyDevelopmentCardHandResolution(): void {
+  const panelCounts = getPlayerDevelopmentCardCounts(
+    game.players.map(player => player.name)
+  );
+  for (const [playerName, count] of Object.entries(panelCounts)) {
+    const player = game.players.find(
+      candidate => candidate.name === playerName
+    );
+    if (player && (count > 0 || player.developmentCardsHeld === 0)) {
+      player.developmentCardsHeld = count;
+    }
+  }
+
+  if (game.youPlayerName) {
+    const inferredKnownPurchases =
+      game.developmentCardBeliefs.reconcileKnownHand(
+        game.youPlayerName,
+        getDevelopmentCardCountsInHand(game.youPlayerName)
+      );
+    if (inferredKnownPurchases > 0) {
+      game.devCards = Math.max(0, game.devCards - inferredKnownPurchases);
+    }
   }
 }
 
@@ -211,10 +329,8 @@ export function updateGameFromChat(element: HTMLElement): void {
   }
   // Scenario 7: Buy dev card (keyword: "bought" + development card image)
   else if (
-    messageText.includes('bought') &&
-    element.querySelector(
-      'img[alt="development card"], img[alt="Development card"], img[alt="Development Card"]'
-    )
+    normalizeCardLabel(messageText).includes('bought') &&
+    hasDevelopmentCardPurchaseImage(element)
   ) {
     buyDevCard(playerName);
   }
@@ -226,7 +342,10 @@ export function updateGameFromChat(element: HTMLElement): void {
     }
   }
   // Scenario 9: Used knight (keyword: "used" + "Knight")
-  else if (messageText.includes('used') && messageText.includes('Knight')) {
+  else if (
+    normalizeCardLabel(messageText).includes('used') &&
+    hasDevelopmentCardName(element, messageText, 'Knight')
+  ) {
     useKnight(playerName);
   }
   // Scenario 10: Build settlement (keyword: "built a" + settlement image)
@@ -256,8 +375,8 @@ export function updateGameFromChat(element: HTMLElement): void {
   }
   // Scenario 14: Use Year of Plenty (keyword: "used" + "Year of Plenty")
   else if (
-    messageText.includes('used') &&
-    messageText.includes('Year of Plenty')
+    normalizeCardLabel(messageText).includes('used') &&
+    hasDevelopmentCardName(element, messageText, 'Year of Plenty')
   ) {
     useYearOfPlenty(playerName);
   }
@@ -268,13 +387,16 @@ export function updateGameFromChat(element: HTMLElement): void {
   }
   // Scenario 16: Use Road Building (keyword: "used" + "Road Building")
   else if (
-    messageText.includes('used') &&
-    messageText.includes('Road Building')
+    normalizeCardLabel(messageText).includes('used') &&
+    hasDevelopmentCardName(element, messageText, 'Road Building')
   ) {
     useRoadBuilding(playerName);
   }
   // Scenario 17: Use Monopoly (keyword: "used" + "Monopoly")
-  else if (messageText.includes('used') && messageText.includes('Monopoly')) {
+  else if (
+    normalizeCardLabel(messageText).includes('used') &&
+    hasDevelopmentCardName(element, messageText, 'Monopoly')
+  ) {
     useMonopoly(playerName);
   }
   // Scenario 18: Monopoly steal (keyword: "stole" + number)
